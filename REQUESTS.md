@@ -360,3 +360,254 @@ working great now - no flicker. I've closed my copy of SET and RPCS3
 did you update my local EXE in program files?
 
 just publish as 0.3.1 and I'll use the auto-updater, I have confidence you got it right ;-)
+
+looks great - okay, now what about 32:9 / 21:9 for GT5? I closed SET but have RPCS3 running but not in game, where should I be?
+
+okay, I'm in GT5 but it is only in 16:9 mode, can we put a button in our app for me/users to make it easy to switch on 32:9 / 21:9? I'm paused on track in 16:9 mode windowed
+
+if we set for stretch will that break GT6? Other games? Is that per-game or per-the emulator?
+
+great, 32:9 is working but guess what, telemetry isn't - I think when we started we swapped from 1.05 to 1.06 and you updated the memory location - since we're supporting 1.05 now only we need to fix that as I'm getting no data, says "Not driving: paused, menur or loading"
+
+going to stat driving now, just driving the track but the car is in auto mode so I can't shift, it will be doing it, here I go
+
+yup, fixed - okay, let's publish as 0.4 or whatever is next - then next we'll work on FOV/seat position but that'll be tomorrow, time for dinner so make sure you can pick that back up tomorrow
+
+Remove the "Available" "PLanned" section in the Game block
+
+Remove text "Through RPCS3's Aspect Ratio...."
+
+Under the selected game in that block let's remove that text - the only thing it should do is check the version of the game from RPCS3 and show an error if it's the wrong version.
+
+Change "Game profile" to "NAMEHERE Profile" where NAMEHERE is the name selected in the upper dropdown
+
+In Pine isn't connected we need to show that as an error in the Game block and tell them they need to enable it (don't bother telling how, just that it needs to be enabled)
+
+publish as 0.5 when ready
+
+continue
+
+dinner was quick, and yummie - so let's get back to work, I'd like to get FOV and seat position working next, do you think one is an easier win over the other? If so let's start with that one - if they are equal let's start with GT6. I am not in game and RPCS3 and SET are both closed - let me know what you need
+
+okay, interior view, hands off and sitting still against a wall so it will stay still - tell me what you need from me next
+
+there are only 4 - far chase, bumper, interior, hood and cycle, I'm in the "hood" view now
+
+back to interior
+
+no, looks the same
+
+nope, all exactly the same
+
+nope, no change
+
+I was on cockpit, next is hood then far chase - that's what I"m on now, still no change
+
+done
+
+okay, the hood view has changed and is MUCH wider now - but the other 3 did not change, when I cycle this stays the others are still normal
+
+there now
+
+yes, it just changed and jumped
+
+it wasn't huge but I think out further
+
+very much so - I can't see the car/hood at all anymore
+
+no no, this is GOOOD - you're getting it right!
+
+no no diff
+
+yes, very much so - WAY over
+
+no diff
+
+the hood one looks different as stock I can usually see part of the nose of the car and I can't - but the others are a no - we're done for now, write out some notes so we can pick up here tomorrow in a new session
+
+[image 1] see this visual issue with FH2&3 (we need change that to "Foza - Azimuth") then fix this visual issue where things are rendering on top of each other, then publish as 0.5.1
+
+## 2026-11-09
+
+We're going to add support for a new game, Need for Speed Underground 2 that is playbale in a browser here: [Underground 2 Revived](https://nfsu2.xyz/) - the game works with my wheel/pedals as input but no FFB so we're going to build a browser extension and add the code necessary here so they can work together to enable FFB, using the game's native FFB (not something we figure out) and the data for telemetry output.  Here is the brief you wrote:
+
+---
+
+# Brief: Need for Speed: Underground 2 (browser, nfsu2.xyz): FFB and telemetry in SimEffects Telemetry
+# Locations
+- Repo: rosscarlson/SimEffects-Telemetry (working copy: C:\Users\ross\OneDrive\Code\Windows\SimEffectsTelemetry)
+- Visual design guide: C:\Users\ross\OneDrive\Code\Windows\design.md (follow it for all UI)
+- Game: https://nfsu2.xyz in Google Chrome (Underground 2 Revived, th0mk), played online on its **public** servers
+- Reference source (read-only, MIT, archived 9 Nov 2026): https://github.com/th0mk/nfsu2-web. nfsu2.xyz now runs a newer private build of it, so treat the archive as a map, not a guarantee.
+- Rig: Fanatec CSL DD base, SimJack Pro pedals (separate USB), SimHub 9.11.x
+# Overview
+Add NFSU2 (browser) to SimEffects Telemetry as a new game, alongside GT4/5/6 and FH2/3:
+1. **Force feedback:** the game's own DirectInput wheel effects (spring, constant force, damper, periodic) played 1:1 on the CSL DD. Not rumble, and not FFB rebuilt from telemetry.
+2. **Telemetry:** Forza Data Out over UDP to SimHub through the existing `TelemetryFrame` → `ForzaDataOut` → `TelemetryStreamer` path.
+3. **It must work on nfsu2.xyz's public servers.** No self-hosted or forked build of the game. Nothing may change what the page sends to the game server.
+# How it works
+A browser can't drive a wheel motor or send UDP, so this has two halves:
+- **A Chrome extension** (new, in this repo under `extension/nfsu2/`) runs inside nfsu2.xyz. It gets hold of the game's WebAssembly memory, makes the game believe the wheel can do force feedback, and talks to the app over `ws://127.0.0.1:<port>`.
+- **SimEffects Telemetry** gets a new memory source (the WebSocket bridge), a new adapter, an FFB player on Vortice.DirectInput (already a dependency) and a Telemetry reader, the same way the Azimuth games are structured.
+```
+nfsu2.xyz page (Chrome)                          SimEffects Telemetry (WPF)
+  game wasm + shared memory                        Core/Browser/BrowserBridge   (WebSocket server, 127.0.0.1)
+  extension (MAIN world)  ── ws://127.0.0.1 ──►      ├─ BrowserMemorySource : IMemorySource (reads on request)
+    • captures WebAssembly.Memory                    ├─ Nfsu2Reader : ITelemetrySource → ForzaDataOut → UDP → SimHub
+    • spoofs wheel FFB capability                    └─ FfbPlayer (Vortice.DirectInput) → CSL DD
+    • streams FFB effect events
+    • answers memory read requests
+```
+# What's already known (from reading th0mk/nfsu2-web)
+# The game's FFB is already intercepted, just never reaches a wheel
+- `runtime/dinput_pad.c` reimplements DirectInput, including `CreateEffect`, `EnumEffects`, `GetEffectInfo`, `SendForceFeedbackCommand` on the device and `SetParameters`, `Start`, `Stop`, `Unload` on `IDirectInputEffect`.
+- The game creates **spring, constant force, damper, square, sine, triangle and sawtooth** effects (code at 0x5c9150 … 0x5ca072), designed for a wheel (driving device type 0x16).
+- The page already offers the Fanatec to the game as a **driving device** (`web/src/input/wheel.ts`; Fanatec bases are a known model), so steering uses the game's wheel path. Ross confirmed the wheel and (after reordering devices) the SimJack pedals bind and drive.
+- **The gate:** FFB is only reported to the game when the page sets mailbox word `IM_PAD_RUMBLE = 1`, which happens only if the Gamepad API controller has a `vibrationActuator`. A Fanatec in Chrome has none, so the game never creates its wheel effects. Ross confirmed: rumble on, no FFB.
+- When FFB is on, effects are held in a C static `Eff g_eff[64]` and **downmixed every frame to two rumble levels** (`ff_mix()` → `IM_RUMBLE_STRONG/WEAK`). Springs, dampers, inertia and friction are dropped.
+- `eff_set()` stores kind, duration, gain, start delay, magnitude, offset, period and envelope. It does **not** store direction (`DIEFFECT` +0x1C `cAxes`, +0x20 `rgdwAxes`, +0x24 `rglDirection`) or **condition** params (`DICONDITION`: offset, ± coefficients, saturation, deadband).
+# Telemetry addresses
+In the wasm build, guest addresses **are** wasm linear-memory offsets (`runtime/cpu.h`: `g_mem` is 0 under wasm), so these can be read straight from the page's `WebAssembly.Memory` (a SharedArrayBuffer):
+| What | Address / offset | Notes |
+| --- | --- | --- |
+| Game state | 0x008654A4 | 3 front end, 4/5 loading, 6 in the world |
+| World step | 0x00865154 | float s, 0 while paused: send "not driving" |
+| Player table | 0x00D00000 (wasm build) | [+0] = Player 1; Player +4 = car. A runtime relocation, so verify on the live build |
+| Velocity | car +0x70/+0x74/+0x78 | float m/s, world space |
+| Forward speed | car +0x42C | float m/s |
+| Speed | car +0x430 | float m/s |
+| Gear | car +0x434 | 0 reverse, 1 neutral, 2 first … (Forza: 0 R, 1–n) |
+| RPM | car +0x440 | float |
+| Nitrous | car +0x454 | 4 dwords (runtime/drift.c) |
+| Physics object | car +0x34 | +0x38..+0x44 its wheels (runtime/drift.c) |
+| Ride info | car +0x10 |  |
+
+Still to find (with the app's scanner over the bridge): position, orientation, accelerations, angular velocity, throttle/brake/steer as the car sees them, max RPM, per-wheel slip and suspension, lap/race position. Useful references: `runtime/game.h`, `drift.c`, `whine.c`, `dyno.c`, `tunegraph.c`.
+# Goal 1: The extension
+`extension/nfsu2/` (Manifest V3, Chrome), matched to `https://nfsu2.xyz/*`:
+- Content script in the **MAIN world at `document_start`**, wrapping `WebAssembly.instantiate`, `instantiateStreaming`, `WebAssembly.Memory` and `Worker` so it captures the game's shared memory, including from the game's workers.
+- **FFB capability:** wrap `navigator.getGamepads()` so the Fanatec's `Gamepad` reports a `vibrationActuator`, so the page sets `IM_PAD_RUMBLE = 1` and the game creates its wheel effects. The actuator's `playEffect` is a no-op (the app plays the real effects).
+- **Effect capture:** Phase 0 decides how. In order of preference:
+1. Read the game's **own** `DIEFFECT`/`DICONDITION` structs in guest memory, if the game keeps them in persistent memory (find from 0x5c9150 … 0x5ca072), watching for changes each frame. Full fidelity, and independent of the private build's C code.
+2. Locate `g_eff[64]` in wasm memory by signature (64 × fixed-size entries, `kind` 0x20–0x2B, `obj` pointers) and read it each frame. Loses direction and condition params, so it's a fallback only.
+- **Memory reads:** answer the app's `read(address, length)` requests from the captured buffer, so the app's scanner, watch list and telemetry reader work as they do for PCSX2 and Azimuth.
+- Reconnects to the app automatically; does nothing (and logs nothing to the server) when the app isn't running.
+- Never writes to game memory, never touches the page's network traffic. Read-only apart from the capability spoof.
+Protocol: a small versioned JSON or binary message set (hello/version, memory read request/response, effect create/params/start/stop/unload/gain/command events, page state). Document it in `docs/nfsu2/bridge.md`.
+# Goal 2: The app
+Fit the existing patterns (`docs/architecture.md`):
+- `MemorySourceKind.Browser` and `BrowserMemorySource : IMemorySource` over the WebSocket bridge (`Core/Browser/BrowserBridge.cs`, listening on 127.0.0.1 only).
+- `AdapterCatalog.Nfsu2Web`: Id `nfsu2-web`, Name "Need for Speed: Underground 2", Platform "Browser (nfsu2.xyz)", Features: Telemetry Available, MemoryAccess Available, **new `Feature.ForceFeedback`** Available; Camera and Display Unavailable. Add `ForceFeedback` to `FeatureName()`; FH2/FH3 entries can show their existing Azimuth FFB under it.
+- `Core/Nfsu2/Nfsu2Reader.cs : ITelemetrySource` producing `TelemetryFrame`s from the addresses above; data map in `data/nfsu2-web/addresses.json`.
+- `FfbPlayer` (App/Input or a new App/Ffb folder): opens the wheel with Vortice.DirectInput, recreates each game effect 1:1 (same effect GUID type, duration, gain, envelope, direction, type-specific and condition params) and forwards start/stop/set/unload/gain/pause/reset. Uses the wheel already chosen in the Controls tab. Exclusive background acquire for FFB.
+- FFB strength slider, per-effect-type gain (spring, damper, constant, periodic), and a live effect list (what's playing, magnitude) on the game's card.
+- Stops all effects instantly when the bridge drops, the page pauses (world step 0), or the app closes.
+- The Telemetry tab, start/stop hotkey and UDP settings stay shared as they are now.
+- Add the game to the README status table and docs.
+# Phase 0: findings before building (go/no-go)
+1. Extension skeleton that captures the memory and spoofs the wheel's `vibrationActuator`; log every value it sees at the effect structs.
+2. Confirm, on the live nfsu2.xyz build, that with the spoof the game creates its wheel effects (spring, constant, damper …), not just a pad's single sine/square.
+3. Disassemble 0x5c9150 … 0x5ca072 (the archive's `tools/disasm.py`, against Ross's v1.2 `SPEED2.EXE`) to see whether the game keeps its `DIEFFECT`/`DICONDITION` structs in persistent memory, and where.
+4. Record how left/right is encoded (signed magnitude vs `rglDirection`), the spring/damper values and how they change with speed, and the update rate.
+5. Confirm Chrome still reads the CSL DD's axes while SimEffects holds it in DirectInput for FFB.
+6. Confirm the player table and car offsets on the live build.
+Write the results to `docs/nfsu2/FINDINGS.md` (same style as `docs/azimuth/FINDINGS.md`) with a go/no-go for each FFB capture option before Phase 1.
+# Milestones
+1. Phase 0 findings (above).
+2. Telemetry: bridge, memory source, adapter, reader with the known fields, UDP to SimHub.
+3. FFB: effect capture in the extension, `FfbPlayer` in the app, settings on the game card.
+4. More telemetry fields found with the scanner over the bridge (motion, slip, suspension, race data).
+5. Packaging: extension loadable unpacked from the install folder (installer copies it; a button on the game card opens `chrome://extensions` with instructions), version check between extension and app.
+# Rules
+- **Public-server safe:** never write game memory, never alter or add network traffic to nfsu2.xyz. If something needs a write, stop and ask.
+- Never commit game code, game data or memory dumps.
+- Keep th0mk's and NFSU2Recomp's MIT notices for anything taken from the archive, in `THIRD-PARTY-NOTICES.md`.
+- Log the request in `REQUESTS.md` as with earlier briefs.
+- Ross prefers complete file contents over snippets, and each shell command in its own code block.
+
+okay, I'm in game and will start driving after I send this and do what you want - if you need something specific speak to me as I have that enabled
+
+I'm in a race on a walled track, I can only do so much
+
+let's go baby
+
+you'll need to pause, I need 10+ minutes
+
+okay - I"m back now and ready to test again - I'm back in the car in a race, remember it's a tight street track so there's only so much I can do as there are walls everywhere - so speak to me and tell me what to do
+
+been turning left for a while now
+
+are you stuck? what am I supposed to be doing?
+
+FFB is the PRIORITY - so let's move on, but again you have to remember it takes me time to do what you say and I'm in a race with other cars on a walled track, not some big open map. - I have the game paused, in a race so let's go then I'll test Simhub
+
+I cut you off - I'm back now and would like to work on this again - I'm in game on track and again I'm on a very tight track with walls and other cars with short straights - talk to me and tell me what to do
+
+there were errors about no wheel with force plugged in - and before it defaulted to the vJoy device and when selecting one of the Fanatec wheels the app might have crashed
+
+the FFB was light due to 30% but IT WORKED
+
+Holy shit - it works - I would like to be able to turn up the strength to 150% so let's make that scale higher but yeah, damn, it works - so let's update SET to 0.6 but with these changes:
+
+- remove the check box "say "telemetetry on/off" when it's used - from ALL profiles if it's there
+
+Then after that my big question is how do we properly deploy the browser extension? Also I assume the project maintanter could add whatever we need into the project so that extension isn't required, correct? If correct later (NOT NOW) we'll craft a message to them.
+
+For now publish and let's discuss browser
+
+you fucked up the formatting and wrote me a fucking book - questions, and answer BRIEFLY
+
+- Can the maintainer make changes so that our extenoin isn't necessary?
+- if yes then I want to go a simple way for testing, include the extension in the app and if possible a button to either do it for them or open a window to give them details
+
+So?
+
+is it possible to drop that file in Downloads rather than the profile or is that a security issue? If you can do - either way publish as 0.6.1
+
+## 2026-12-13
+
+You're inthe working directory for this project: https://github.com/skuza-oss/vodka (though I may be 1 build behind - feel free to update) - I'd like to add wheel and pedal support like we've done for other projects, in fact adding that support to our existing project: https://github.com/rosscarlson/SimEffects-Telemetry
+
+Goal - to drive GTA with my wheel and pedals with some kind of FFB from the game. Let's see what you can do for a first pass and let me know how to test when you're ready or what more you need from me to complete this.
+
+to be clear - the plan is to play with my other gamepad and/or keyboard/mouse then when I get in a car grab my wheel and drive, then when I get out go back to my controller/KBM - can I do that with what you've built already?
+
+okay, so I should test like this:
+
+- Connect xbox controller
+- launch G:\Games\GTAVI\SimEffects-GTA-test\SimEffectsTelemetry.exe and verify settings and start
+- launch the app with the vodka-launcher.exe as nomral
+- Get in game, get into a car
+- Grab my wheel and I should be off to the races...
+
+Missing?
+
+you haven't added Simhub telemetry yet, right? Just answer
+
+so when I test if I press the left one/arrow the wheel pulls to the right - that seems backwards but perhaps that's how you're building the FFB? The wheel does turn properly in the UI
+
+so I don't need to worry about anything in the vodka launcher, right? Just start the game as normal?
+
+so we're not changing the launcher/vodka at all, just "plugging in" right?
+
+okay, in game and my wheel/pedals do in fact work but Pine isn't connecting so I have no FFB, etc.
+
+I didn't know you needed me - I've enabled voice so when you're ready I'm in game now and in a car driving but to do that I have SE Telemetry, the build you gave me, running - is that right? If so tell me when to start driving and what to do, I have voice enabled so you can speak to me
+
+well it does now - but when yoyu asked no, as you never told me (via speach) to start driving - when I hit enter on this I'm going to start driving and yes, when I do my wheel/pedals work. Here I go - speak to me if you need me, that is enabled
+
+okay it's all connecting/working but the only channel that's getting data is GEAR and I'm feeling a fairly consistent THUD from it, not really when the car is changing gears as I have no control over that nor can I really tell audibly that it's shifting. I'm getting some kind of FFB but it's not great and more importantly it's very "loose" is the best way - if I set my wheel to 360 degree it's really tight, since it doesn't match but at 900 degrees it's just sloppy back and forth with no real center feel, nothing that naturally pulls you back to center like a car would. Just put the new exe in my Downloads directory when you're ready
+
+the same thud is happening every few seconds - and again I see it on the GEAR channel in my Shaker app and as gear shifts make no sense in this let's just turn that channel off completely as the engine is working pretty well, I can't evulate the rest given how bad that thud is - also when I pause the gmae the "engine" channel is sending something so my rig starts shaking itself apart it's so loud/low, etc. - so when the user pauses we should send NOHTING - that should be true of ALL games. new build in Downloads when reayd
+
+okay, it's working pretty well but when I steer and turn side to side, more than small corrections actually turning, the camera doesn't follow for a moment which is awful, is there any setting or way to get the camera to stay locked to the cars movement and/or can you move the camera with the wheel? Like the user sets the camera center then you move it based on that position based on how much they turn? If we can lock it that's the best as this is borderline unusable
+
+Testing that =- but I STILL see something coming trhough on the GEAR SHIFT channel that's making that thud jus tlike I've descirbed to you SEVERAL times now - send NOTHING ON THAT CHANNEL we'll NEVER shift a gear in this game. Update and let me know when ready
+
+the thud I described - I'm feeling something like it, but I think different, when driving on the highway and I think they've modeled the expansion joints in the road - and while I'm feeling that in my wheel I'm NOT feeling it in the data as the ONLY thing we're getting is engine is seems.
+
+better and better - we're not getting anything for "Impacts" channel so it I hit something solid in the gameworld with my car, like a wall, I do get some feedback but not on that channel, now I don't want to just mirror everything there but is there a way to get that?
+
+is it possible to have a keybind that would lock the camera in a specific position? So I get in car, set it where I want it, hit this key and BLAM, it's locked to that view andwon't cahnge until I press the button again or get out? If yes make that button ctrl+shift+i
+
+let's update SET to 0.7 (I think that's next, what'ever the next minor version is) and release.

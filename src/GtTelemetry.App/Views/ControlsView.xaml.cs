@@ -5,16 +5,21 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using GtTelemetry.App.Azimuth;
+using GtTelemetry.App.Gta;
 using GtTelemetry.App.Input;
 
 namespace GtTelemetry.App.Views;
 
-/// <summary>The Controls tab, for the Azimuth games: Azimuth's racing wheel bindings (data\azimuth.ini), one set for
-/// every game it runs. From Azimuth Telemetry.</summary>
+/// <summary>The Controls tab. For the Azimuth games: Azimuth's racing wheel bindings (data\azimuth.ini), one set for
+/// every game it runs, from Azimuth Telemetry. For GTA VI in VODKA: the wheel's bindings to the virtual pad
+/// (Gta/GtaControls.cs), kept in the app's settings and used as soon as they change.</summary>
 public partial class ControlsView : UserControl, IAppView
 {
     private AppState? state;
-    private readonly List<BindingRow> bindings = AzimuthControls.NewRows();
+    private readonly List<BindingRow> azimuthRows = AzimuthControls.NewRows();
+    private readonly List<BindingRow> gtaRows = GtaControls.NewRows();
+    private List<BindingRow> bindings;
+    private bool shownForGta;
     private readonly DispatcherTimer captureTick = new() { Interval = TimeSpan.FromMilliseconds(25) };
     private readonly DispatcherTimer diagramTick = new() { Interval = TimeSpan.FromMilliseconds(40) };
     private WheelInput? wheels;
@@ -28,16 +33,28 @@ public partial class ControlsView : UserControl, IAppView
     public ControlsView()
     {
         InitializeComponent();
+        bindings = azimuthRows;
         BindingList.ItemsSource = bindings;
         captureTick.Tick += (_, _) => CaptureStep();
         diagramTick.Tick += (_, _) => RefreshDiagram();
     }
 
-    public string Hint => "Bind… listens for the control. Save writes the bindings to Azimuth while it's closed.";
+    public string Hint => Gta ? "Bind… listens for the control. Changes are used straight away, while you drive."
+        : "Bind… listens for the control. Save writes the bindings to Azimuth while it's closed.";
+
+    private bool Gta => state?.UsesVodka == true;
 
     private string? AzimuthDir => WideScreen.Folder(state?.Settings.AzimuthFolder);
 
     public void Attach(AppState s) => state = s;
+
+    public void AdapterChanged()
+    {
+        if (Gta == shownForGta) return;
+        if (bindCapture != null) EndBindCapture(null, false);
+        controlsLoaded = false;
+        if (active) ShowControls();
+    }
 
     public void SetActive(bool on)
     {
@@ -78,6 +95,17 @@ public partial class ControlsView : UserControl, IAppView
 
     private void ShowControls()
     {
+        shownForGta = Gta;
+        var rows = shownForGta ? gtaRows : azimuthRows;
+        if (!ReferenceEquals(rows, bindings))
+        {
+            bindings = rows;
+            BindingList.ItemsSource = bindings;
+            controlsLoaded = false;
+        }
+        GtaSettingsRow.Visibility = shownForGta ? Visibility.Visible : Visibility.Collapsed;
+        if (shownForGta) { ShowGtaControls(); return; }
+        ControlsSettingsRow.Visibility = Visibility.Visible;
         string? folder = AzimuthDir;
         bool usable = WideScreen.IsAzimuthFolder(folder);
 
@@ -109,7 +137,8 @@ public partial class ControlsView : UserControl, IAppView
             double rest = row.Kind == CaptureKind.Steering ? 0.5 : 0;
             values[row.Key] = AzimuthControls.Evaluate(row.Value, shots, rest) ?? rest;
         }
-        int rotation = int.TryParse(RotationBox.Text.Trim(), out int r) ? Math.Clamp(r, 180, 2520) : 900;
+        int rotation = shownForGta && state != null ? state.Settings.GtaRotation
+            : int.TryParse(RotationBox.Text.Trim(), out int r) ? Math.Clamp(r, 180, 2520) : 900;
         Diagram.Show(values, rotation);
     }
 
@@ -153,11 +182,14 @@ public partial class ControlsView : UserControl, IAppView
         if (controlsMessage != null) { text = controlsMessage; error = controlsMessageIsError; }
         else if (controlsDirty && running) { text = "Unsaved changes. Close Azimuth to save them (it rewrites its settings when it closes)."; error = true; }
         else if (controlsDirty) text = "Unsaved changes.";
+        else if (shownForGta) text = $"{wheels?.Devices.Count ?? 0} controllers connected. Changes are used straight away.";
         else text = $"{wheels?.Devices.Count ?? 0} controllers connected.";
         ControlsStatus.Text = text;
         ControlsStatus.Foreground = (Brush)FindResource(error ? "ErrorTextBrush" : "TextBrush");
         SaveControlsButton.IsEnabled = controlsDirty && bindCapture == null;
-        if (bindCapture == null)
+        if (bindCapture == null && shownForGta)
+            CaptureText.Text = "Steering: turn right. Pedals: press fully, then let go. Buttons: press one (a hat or D-pad direction works too). Esc cancels.";
+        else if (bindCapture == null)
             CaptureText.Text = "Steering: turn right. Pedals: press fully, then let go. Buttons: press one (a hat or D-pad direction works too). Esc cancels. Don't re-detect on Azimuth's Controls page afterwards, or it may replace these.";
     }
 
@@ -198,9 +230,10 @@ public partial class ControlsView : UserControl, IAppView
         {
             var row = bindRow;
             row.Value = result;
-            controlsDirty = true;
+            if (shownForGta) SaveGtaBinding(row);
+            else controlsDirty = true;
             EndBindCapture(null, false);
-            ShowControlsMessage($"{row.Label}: {row.Display}. Save when you're done.", false);
+            ShowControlsMessage(shownForGta ? $"{row.Label}: {row.Display}." : $"{row.Label}: {row.Display}. Save when you're done.", false);
             controlsMessage = null;
         }
         else if (DateTime.UtcNow > bindDeadline) EndBindCapture("Nothing was moved or pressed; Bind… to try again.", true);
@@ -221,7 +254,8 @@ public partial class ControlsView : UserControl, IAppView
     {
         if ((sender as FrameworkElement)?.Tag is not BindingRow row) return;
         row.Value = "";
-        controlsDirty = true;
+        if (shownForGta) SaveGtaBinding(row);
+        else controlsDirty = true;
         RefreshControlsStatus();
     }
 
@@ -269,5 +303,69 @@ public partial class ControlsView : UserControl, IAppView
         if (bindCapture != null) EndBindCapture(null, false);
         controlsLoaded = false;
         ShowControls();
+    }
+
+    // ---- GTA VI ----
+
+    private void ShowGtaControls()
+    {
+        if (state == null) return;
+        var st = state.Settings;
+        ControlsIntro.Text = "Your wheel and pedals reach GTA as a virtual Xbox pad. Bind… listens for the control; changes are used straight away. " +
+            "Keep GTA's own controller settings at their defaults.";
+        ControlsSettingsRow.Visibility = ControlsActions.Visibility = Visibility.Collapsed;
+        DiagramBox.Visibility = BindingBox.Visibility = CaptureText.Visibility = Visibility.Visible;
+        if (!controlsLoaded)
+        {
+            EnsureWheels();
+            if (!st.GtaBindingsImported)
+            {
+                st.GtaBindingsImported = true;
+                if (GtaControls.ImportFromAzimuth(st)) controlsMessage = "Started from your Azimuth (Forza) wheel bindings.";
+                st.Save();
+            }
+            foreach (var row in bindings) row.Value = st.GtaBindings.GetValueOrDefault(row.Key, "");
+            loading = true;
+            GtaRotationBox.Text = st.GtaRotation.ToString();
+            GtaLockBox.Text = st.GtaSteeringLock.ToString();
+            GtaDeadzoneBox.Text = st.GtaDeadzone.ToString();
+            GtaPedalBox.Text = st.GtaPedalDeadzone.ToString();
+            GtaDrivingOnlyBox.IsChecked = st.GtaAxesOnlyWhenDriving;
+            loading = false;
+            controlsLoaded = true;
+            controlsDirty = false;
+        }
+        else if (wheels == null) EnsureWheels();
+        RefreshControlsStatus();
+        controlsMessage = null;
+        diagramTick.Start();
+        RefreshDiagram();
+    }
+
+    private void SaveGtaBinding(BindingRow row)
+    {
+        if (state == null) return;
+        if (row.IsSet) state.Settings.GtaBindings[row.Key] = row.Value;
+        else state.Settings.GtaBindings.Remove(row.Key);
+        state.Settings.Save();
+    }
+
+    private void GtaNumber_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (loading || state == null || sender is not TextBox box) return;
+        var st = state.Settings;
+        int Read(int fallback, int min, int max) => int.TryParse(box.Text.Trim().TrimEnd('°', '%'), out int v) ? Math.Clamp(v, min, max) : fallback;
+        if (box == GtaRotationBox) box.Text = (st.GtaRotation = Read(st.GtaRotation, 180, 2520)).ToString();
+        else if (box == GtaLockBox) box.Text = (st.GtaSteeringLock = Read(st.GtaSteeringLock, 90, 2520)).ToString();
+        else if (box == GtaDeadzoneBox) box.Text = (st.GtaDeadzone = Read(st.GtaDeadzone, 0, 50)).ToString();
+        else if (box == GtaPedalBox) box.Text = (st.GtaPedalDeadzone = Read(st.GtaPedalDeadzone, 0, 50)).ToString();
+        st.Save();
+    }
+
+    private void GtaDrivingOnly_Changed(object sender, RoutedEventArgs e)
+    {
+        if (loading || state == null) return;
+        state.Settings.GtaAxesOnlyWhenDriving = GtaDrivingOnlyBox.IsChecked == true;
+        state.Settings.Save();
     }
 }

@@ -62,3 +62,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+---
+
+`src/GtTelemetry.Core/Gta/GtaGame.cs` ports the seat and vehicle lookups (the build 1.0.2.1 addresses, and the walk from
+the local player through the game's ECS components to the vehicle and its driver) from `crates/larp-hle/src/vehicle.rs`
+in [VODKA](https://github.com/skuza-oss/vodka) by skuza, which is licensed under the GNU General Public License,
+version 3 or later (GPL-3.0-or-later).
+
+The virtual Xbox pad uses [Nefarius.ViGEm.Client](https://github.com/nefarius/ViGEm.NET) (MIT) and needs the
+[ViGEmBus](https://github.com/nefarius/ViGEmBus) driver installed.

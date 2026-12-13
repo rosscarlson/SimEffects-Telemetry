@@ -158,6 +158,7 @@ public sealed class TelemetryEngine : IDisposable
         var prev = new byte[_game.BlockSize];
         var sample = new CarSample();
         var idle = new CarSample();
+        int quiet = 0;
 
         List<ulong> cars = new();
         Task<List<ulong>>? scan = null;
@@ -254,10 +255,16 @@ public sealed class TelemetryEngine : IDisposable
                 }
             }
 
-            var pkt = _opt.Format == PacketFormat.Horizon
-                ? ForzaPacket.EncodeHorizon(outSample, (uint)clock.ElapsedMilliseconds)
-                : ForzaPacket.EncodeDash(outSample, (uint)clock.ElapsedMilliseconds);
-            try { udp.Send(pkt, pkt.Length); sent++; } catch (SocketException) { }
+            // Paused, no car or menus: a few idle packets so listeners let go of the last values, then nothing until
+            // the car moves again (as Telemetry.TelemetryStreamer does for the other games).
+            quiet = ReferenceEquals(outSample, idle) ? quiet + 1 : 0;
+            if (quiet <= Telemetry.TelemetryStreamer.StopPackets)
+            {
+                var pkt = _opt.Format == PacketFormat.Horizon
+                    ? ForzaPacket.EncodeHorizon(outSample, (uint)clock.ElapsedMilliseconds)
+                    : ForzaPacket.EncodeDash(outSample, (uint)clock.ElapsedMilliseconds);
+                try { udp.Send(pkt, pkt.Length); sent++; } catch (SocketException) { }
+            }
 
             lock (_lock)
             {

@@ -1,6 +1,6 @@
 namespace GtTelemetry.Core.Adapters;
 
-public enum MemorySourceKind { Pcsx2Pine, Rpcs3Pine, Rpcs3Process, Azimuth, Browser }
+public enum MemorySourceKind { Pcsx2Pine, Rpcs3Pine, Rpcs3Process, Azimuth, Browser, Vodka }
 
 public enum Feature { MemoryAccess, Telemetry, ForceFeedback, CameraControl, DisplayPatches, PerCarProfiles }
 
@@ -63,6 +63,7 @@ public sealed class GameAdapter
         MemorySourceKind.Rpcs3Process => "RPCS3 · process memory",
         MemorySourceKind.Azimuth => "Azimuth · process memory",
         MemorySourceKind.Browser => "Chrome · SimEffects extension",
+        MemorySourceKind.Vodka => "VODKA · process memory",
         _ => k.ToString(),
     };
 }
@@ -161,7 +162,26 @@ public static class AdapterCatalog
         ],
     };
 
-    public static readonly IReadOnlyList<GameAdapter> All = [Gt4SpecII, Gt5, Gt6, ForzaHorizon, Nfsu2Web];
+    /// <summary>GTA VI (Xbox Series, build 1.0.2.1) in VODKA. Read-only: the wheel and pedals reach the game as a
+    /// virtual Xbox pad (ViGEmBus), and force feedback is made from the car's motion and the game's rumble.</summary>
+    public static readonly GameAdapter Gta6 = new()
+    {
+        Id = "gta6",
+        Name = "Grand Theft Auto VI - VODKA",
+        Platform = "Xbox Series",
+        Source = MemorySourceKind.Vodka,
+        GameIds = ["gta6"],
+        Features =
+        [
+            new(Feature.MemoryAccess, Support.Available, "Read straight from vodka.exe; the game is recognised when it runs"),
+            new(Feature.Telemetry, Support.Available, "Speed, motion and your pedals as Forza Data Out over UDP, e.g. to SimHub (no RPM or gear yet)"),
+            new(Feature.ForceFeedback, Support.Available, "Made from the car's cornering and speed, plus the game's own rumble"),
+            new(Feature.CameraControl, Support.Unavailable, ""),
+            new(Feature.DisplayPatches, Support.Unavailable, ""),
+        ],
+    };
+
+    public static readonly IReadOnlyList<GameAdapter> All = [Gt4SpecII, Gt5, Gt6, ForzaHorizon, Nfsu2Web, Gta6];
 
     /// <summary>The saved game, by id; "fh2" and "fh3" were separate entries before.</summary>
     public static GameAdapter? ForId(string? id) => id is "fh2" or "fh3" ? ForzaHorizon : All.FirstOrDefault(a => a.Id == id);

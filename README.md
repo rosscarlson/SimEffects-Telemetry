@@ -1,8 +1,9 @@
 # SimEffects Telemetry
 
 Real-time telemetry, ultrawide/triple-screen rendering and live FOV/seat adjustment for emulated racing games:
-**Gran Turismo 4 Spec II** (PCSX2), **Gran Turismo 5 and 6** (RPCS3), **Forza Horizon 2 and 3** (Azimuth), and
-**Need for Speed: Underground 2** (in Chrome on [nfsu2.xyz](https://nfsu2.xyz)). The game is picked up automatically from
+**Gran Turismo 4 Spec II** (PCSX2), **Gran Turismo 5 and 6** (RPCS3), **Forza Horizon 2 and 3** (Azimuth),
+**Need for Speed: Underground 2** (in Chrome on [nfsu2.xyz](https://nfsu2.xyz)), and **GTA VI** (in
+[VODKA](https://github.com/skuza-oss/vodka), driven with a wheel and pedals). The game is picked up automatically from
 whichever emulator or page is running it. See [REQUESTS.md](REQUESTS.md) for the brief.
 
 ## Status
@@ -14,6 +15,7 @@ whichever emulator or page is running it. See [REQUESTS.md](REQUESTS.md) for the
 | GT6 (RPCS3) | yes | not yet | 16:9, 21:9 and 32:9 (the game's Profile card) |
 | FH2, FH3 (Azimuth) | yes | FOV and seat | any render size (Render Aspect Ratio) |
 | NFSU2 (nfsu2.xyz in Chrome) | yes, plus the game's wheel force feedback | no | no |
+| GTA VI 1.0.2.1 (VODKA) | speed and motion, plus wheel and pedals with force feedback | no | no (VODKA has its own) |
 
 GT6 telemetry works on 1.00 and 1.05. RPCS3 advises not updating GT6 past 1.05, and each game update moves the data, so
 newer versions aren't supported. GT5 telemetry works on 2.11 (and the earlier version it was first mapped on).
@@ -36,7 +38,7 @@ For GT4 Spec II:
 
 | Feature | What it does |
 |---|---|
-| Telemetry | Forza Data Out over UDP (Horizon or Dash format) for SimHub: engine, pedals, gear, body motion, suspension, slip and kerbs. Pausing sends "not driving" |
+| Telemetry | Forza Data Out over UDP (Horizon or Dash format) for SimHub: engine, pedals, gear, body motion, suspension, slip and kerbs. Pausing sends "not driving", then nothing until driving again |
 | Display modes | 16:9, 21:9 and 32:9 with the HUD rescaled, through PCSX2's per-game settings and cheat file (backed up first). 48:9 and 64:9 aren't offered any more, but keep working if already set |
 | Camera | Live FOV and seat position for the cockpit and hood views. Keys or controller buttons (wheel, button box, gamepad) work while PCSX2 has focus. Default keys are Ctrl+Alt+arrows, PgUp/PgDn, = and −, and Home to reset; hold Shift for bigger steps. A read-out shows over the game while adjusting, and settings are saved per car and view |
 
@@ -57,11 +59,21 @@ For Need for Speed: Underground 2 on [nfsu2.xyz](https://nfsu2.xyz) ("Undergroun
 | Feature | What it does |
 |---|---|
 | Extension | Built into the app and written to `Downloads\SimEffects Telemetry Chrome Extension`; **Set up the Chrome extension** on the Force feedback card opens `chrome://extensions` and gives the steps (Developer mode, Load unpacked). Source in `extension/nfsu2`. It lets the app read the game's memory over `ws://127.0.0.1:28020` and tells the game the wheel can do force feedback. It never writes to the game and never touches the page's network traffic, so it's safe on the public servers |
-| Telemetry | RPM, speed, pedals, steering, gear and body motion at 60 Hz. Pausing sends "not driving" |
+| Telemetry | RPM, speed, pedals, steering, gear and body motion at 60 Hz. Pausing sends "not driving", then nothing until driving again |
 | Force feedback | The game's own DirectInput wheel effects (steering force, vibrations, centring spring, damper) played one for one on the wheel picked on the Force feedback card, with an overall strength up to 150% and a strength for each kind. Stops when the game pauses or the page closes. Chrome still reads the wheel for steering |
 
 How it was found: [docs/nfsu2/FINDINGS.md](docs/nfsu2/FINDINGS.md). `gtt nfsu2 watch` and `gtt nfsu2 effects` print what the
 app reads.
+
+For GTA VI (build 1.0.2.1) in [VODKA](https://github.com/skuza-oss/vodka), unchanged (no VODKA build of our own):
+
+| Feature | What it does |
+|---|---|
+| Wheel & pedals | The wheel, pedals and buttons reach the game as a virtual Xbox pad ([ViGEmBus](https://github.com/nefarius/ViGEmBus/releases), which VODKA takes like any pad). Bindings on the Controls tab (Bind… and a live picture, as for Azimuth; the first time they're taken from Azimuth's). The wheel's rotation, the degrees for full lock, a fix for the game's stick deadzone and a pedal deadzone are set there too. By default the wheel and pedals only drive in the driver's seat, so a pad or the keyboard work on foot; the buttons always work |
+| Force feedback | GTA has none for wheels, so it's made: cornering (the car's sideways acceleration pulls the wheel to the outside of the turn, and it goes light when the car slides), centring that firms up with speed, a damper, and the game's own rumble (what it sends the pad) as vibration. A strength for each on the Force feedback card, Test ← / → and Invert. Only a light centring spring out of the driver's seat |
+| Telemetry | Speed, velocity, acceleration (g-forces), orientation, impacts, and your pedals and steering as Forza Data Out, for SimHub; the road (expansion joints, kerbs, rough ground) from the game's rumble; an RPM made up from speed and throttle. The gear is always 1, so shakers never fire a gear shift. Pausing (seen as the world around the car freezing) sends "not driving", then nothing |
+
+How it works: [docs/gta6/how-it-works.md](docs/gta6/how-it-works.md). `gtt gta watch` prints what the app reads.
 
 The address-finding tools are in the app with `--dev`, and in the CLI:
 

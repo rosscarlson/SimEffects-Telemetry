@@ -17,6 +17,9 @@ public sealed class TelemetryStreamer(ITelemetrySource source, StreamOptions opt
     /// <summary>The frame most recently sent, for live displays.</summary>
     public TelemetryFrame Latest { get; private set; } = TelemetryFrame.NotDriving;
 
+    /// <summary>"Not driving" packets sent when driving stops, before going quiet.</summary>
+    public const int StopPackets = 3;
+
     public async Task RunAsync(CancellationToken ct)
     {
         using var udp = new UdpClient();
@@ -28,6 +31,7 @@ public sealed class TelemetryStreamer(ITelemetrySource source, StreamOptions opt
         double lastReport = 0;
         var last = TelemetryFrame.NotDriving;
         string? lastError = null;
+        int quiet = 0, gear = 0;
 
         while (!ct.IsCancellationRequested)
         {
@@ -43,9 +47,17 @@ public sealed class TelemetryStreamer(ITelemetrySource source, StreamOptions opt
                 errors++;
             }
             Latest = last;
-            var packet = ForzaDataOut.Encode(last, (uint)clock.ElapsedMilliseconds, options.Format);
-            await udp.SendAsync(packet, target, ct);
-            sent++;
+            // Paused, in a menu or out of the car: a few "not driving" packets (all zeros) so listeners let go of the
+            // last values, then nothing at all until driving again, so nothing (a bass shaker) keeps playing.
+            quiet = last.Driving ? 0 : quiet + 1;
+            if (last.Driving) gear = last.Gear;
+            if (quiet <= StopPackets)
+            {
+                // The stop packets keep the last gear: stopping and starting again isn't a gear change.
+                var packet = ForzaDataOut.Encode(last.Driving ? last : last with { Gear = gear }, (uint)clock.ElapsedMilliseconds, options.Format);
+                await udp.SendAsync(packet, target, ct);
+                sent++;
+            }
 
             double now = clock.Elapsed.TotalMilliseconds;
             if (now - lastReport >= 1000)

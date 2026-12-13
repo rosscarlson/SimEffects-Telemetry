@@ -31,6 +31,7 @@ public partial class TelemetryView : UserControl, IAppView
         public TelemetryFrame Read()
         {
             if (state.UsesAzimuth) return TelemetryFrame.NotDriving;
+            if (state.UsesVodka) return Core.Gta.GtaLive.Frame(state.Gta.Latest);
             if (state.UsesBrowser) return (nfsu2 ??= new Nfsu2Reader(state.Browser)).Read();
             if (state.UsesRpcs3)
             {

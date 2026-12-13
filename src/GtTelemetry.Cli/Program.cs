@@ -48,6 +48,7 @@ internal static class Program
                 "record" => Record(rest).GetAwaiter().GetResult(),
                 "selftest" => SelfTest.RunAsync().GetAwaiter().GetResult(),
                 "nfsu2" => Nfsu2Cli.Run(rest),
+                "gta" => GtaCli.Run(rest),
                 _ => Help(),
             };
         }
@@ -88,6 +89,7 @@ internal static class Program
                                                     Record a region continuously while the session's steps are spoken
               camera                                Current camera view, seat copies and FOV (read only)
               nfsu2 ...                             NFSU2 on nfsu2.xyz through the Chrome extension (gtt nfsu2 for help)
+              gta ...                               GTA VI in VODKA: the player's seat and the car's motion (gtt gta for help)
 
             Options: --slot N (PINE slot, default 28011)
             """);

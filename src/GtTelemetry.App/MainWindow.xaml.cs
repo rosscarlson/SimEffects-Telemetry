@@ -178,11 +178,13 @@ public partial class MainWindow : Window
         CameraCard.IsEnabled = a.SupportOf(Feature.CameraControl) == Support.Available;
         CameraCard.Opacity = CameraCard.IsEnabled ? 1 : 0.5;
         CameraCard.Visibility = a.Features.Any(f => f.Feature == Feature.CameraControl && f.Support == Support.Unavailable) ? Visibility.Collapsed : Visibility.Visible;
-        FfbCard.Visibility = state.UsesBrowser ? Visibility.Visible : Visibility.Collapsed;
-        // The tab bar: Controls (Azimuth's wheel bindings) for the Azimuth games, the address tools in developer mode.
-        TabControls.Visibility = state.UsesAzimuth ? Visibility.Visible : Visibility.Collapsed;
-        NavBar.Visibility = developer || state.UsesAzimuth ? Visibility.Visible : Visibility.Collapsed;
-        if (!state.UsesAzimuth && TabControls.IsChecked == true) TabTelemetry.IsChecked = true;
+        FfbCard.Visibility = state.UsesBrowser || state.UsesVodka ? Visibility.Visible : Visibility.Collapsed;
+        GtaWheelCard.Visibility = state.UsesVodka ? Visibility.Visible : Visibility.Collapsed;
+        // The tab bar: Controls (the wheel bindings) for the Azimuth games and GTA, the address tools in developer mode.
+        bool controls = state.UsesAzimuth || state.UsesVodka;
+        TabControls.Visibility = controls ? Visibility.Visible : Visibility.Collapsed;
+        NavBar.Visibility = developer || controls ? Visibility.Visible : Visibility.Collapsed;
+        if (!controls && TabControls.IsChecked == true) TabTelemetry.IsChecked = true;
         if (camera != null) CameraAdapterChanged();
         foreach (var view in views) view.AdapterChanged();
         RefreshDisplay();

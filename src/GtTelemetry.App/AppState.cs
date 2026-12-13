@@ -7,6 +7,7 @@ using GtTelemetry.Core.Adapters;
 using GtTelemetry.Core.Addresses;
 using GtTelemetry.Core.Azimuth;
 using GtTelemetry.Core.Browser;
+using GtTelemetry.Core.Gta;
 using GtTelemetry.Core.Memory;
 using GtTelemetry.Core.Scanning;
 using GtTelemetry.Core.Speech;
@@ -149,10 +150,19 @@ public sealed class AppState : Observable
     /// <summary>The selected game runs in Chrome (NFSU2 on nfsu2.xyz).</summary>
     public bool UsesBrowser => Adapter.Source == MemorySourceKind.Browser;
 
+    /// <summary>The selected game runs in VODKA (GTA VI). The wheel service (Input/GtaWheel.cs) attaches and reads it.</summary>
+    public bool UsesVodka => Adapter.Source == MemorySourceKind.Vodka;
+
+    /// <summary>GTA VI in VODKA: attached by the wheel service's thread, read by telemetry and the readouts.</summary>
+    public GtaLive Gta { get; } = new();
+
+    /// <summary>vodka.exe is running, as of the last connection check.</summary>
+    public bool VodkaRunning { get; private set; }
+
     /// <summary>azimuth.exe and its game, as of the last connection check.</summary>
     public AzimuthStatus Azimuth { get => azimuth; private set => Set(ref azimuth, value); }
 
-    public string EmulatorName => UsesAzimuth ? "Azimuth" : UsesRpcs3 ? "RPCS3" : UsesBrowser ? "nfsu2.xyz" : "PCSX2";
+    public string EmulatorName => UsesVodka ? "VODKA" : UsesAzimuth ? "Azimuth" : UsesRpcs3 ? "RPCS3" : UsesBrowser ? "nfsu2.xyz" : "PCSX2";
 
     public SpeechAnnouncer Voice { get; }
 
@@ -179,7 +189,7 @@ public sealed class AppState : Observable
     /// <summary>The selected adapter can talk to a running game in this build.</summary>
     public bool AdapterUsable => Adapter.SupportOf(Feature.MemoryAccess) == Support.Available;
 
-    public bool IsConnected => UsesAzimuth ? Azimuth.Game != null : UsesRpcs3 ? Rpcs3.IsConnected : UsesBrowser ? Browser.IsConnected : Connection.IsConnected;
+    public bool IsConnected => UsesVodka ? Gta.Attached : UsesAzimuth ? Azimuth.Game != null : UsesRpcs3 ? Rpcs3.IsConnected : UsesBrowser ? Browser.IsConnected : Connection.IsConnected;
 
     public bool Connecting { get => connecting; private set => Set(ref connecting, value); }
 
@@ -217,6 +227,11 @@ public sealed class AppState : Observable
             if (UsesBrowser)
             {
                 StartBridge();
+                return;
+            }
+            if (UsesVodka)
+            {
+                VodkaRunning = await Task.Run(() => System.Diagnostics.Process.GetProcessesByName(GtaGame.ProcessName).Length > 0);
                 return;
             }
             if (UsesRpcs3)
@@ -261,9 +276,10 @@ public sealed class AppState : Observable
         if (Connecting) return;
         var az = await Task.Run(AzimuthStatus.Check);
         Azimuth = az;
+        VodkaRunning = await Task.Run(() => System.Diagnostics.Process.GetProcessesByName(GtaGame.ProcessName).Length > 0);
         if (SwitchEmulator(az) || !AdapterUsable) return;
         if (!Bridge.IsListening && (Settings.AutoConnect || !UsesBrowser)) StartBridge();
-        if (UsesAzimuth || UsesBrowser)
+        if (UsesAzimuth || UsesBrowser || UsesVodka)
         {
             UpdateConnectionText();
             return;
@@ -326,8 +342,8 @@ public sealed class AppState : Observable
     }
 
     /// <summary>Follows the emulator that's running a known game: FH2 or FH3 in Azimuth, GT5 or GT6 in RPCS3, GT4 in
-    /// PCSX2, or NFSU2 in Chrome, when the selected game's emulator isn't running it. Returns true if the adapter
-    /// changed.</summary>
+    /// PCSX2, NFSU2 in Chrome, or GTA VI in VODKA, when the selected game's emulator isn't running it. Returns true if the
+    /// adapter changed.</summary>
     private bool SwitchEmulator(AzimuthStatus az)
     {
         if (az.Game is { } fh && AdapterCatalog.ForGameId(fh.Id) is { } forza && forza != Adapter
@@ -341,9 +357,14 @@ public sealed class AppState : Observable
             Adapter = web;
             return true;
         }
-        if (UsesAzimuth || UsesBrowser)
+        if (VodkaRunning && !UsesVodka && !IsConnected)
         {
-            if (UsesAzimuth ? az.Running : Bridge.IsPageConnected) return false;
+            Adapter = AdapterCatalog.Gta6;
+            return true;
+        }
+        if (UsesAzimuth || UsesBrowser || UsesVodka)
+        {
+            if (UsesVodka ? VodkaRunning : UsesAzimuth ? az.Running : Bridge.IsPageConnected) return false;
             if (AdapterCatalog.ForGameId(Rpcs3ProcessMemory.RunningGameId()) is { } running && running.Source == MemorySourceKind.Rpcs3Process)
             {
                 Adapter = running;
@@ -381,6 +402,17 @@ public sealed class AppState : Observable
 
     private void UpdateConnectionText()
     {
+        if (UsesVodka)
+        {
+            var gta = Gta;
+            ConnectionSummary = gta.Attached ? "Connected" : VodkaRunning ? "VODKA running" : "Not connected";
+            ConnectionDetail = !VodkaRunning ? "vodka.exe: not running"
+                : "vodka.exe: found" + (gta.Pid is int pid ? $" (PID {pid})" : "")
+                  + (gta.Attached ? $"\nGTA VI at 0x{gta.ImageBase:X} · {gta.PoseDetail}" : "");
+            ConnectionError = gta.Attached ? null : VodkaRunning ? gta.Why : "Start GTA VI with VODKA.";
+            Raise(nameof(IsConnected));
+            return;
+        }
         if (UsesBrowser)
         {
             var b = Bridge;

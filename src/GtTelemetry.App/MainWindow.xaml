@@ -63,7 +63,19 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Force feedback (NFSU2: the game's own wheel effects) -->
+                <!-- Wheel and pedals (GTA VI: a virtual Xbox pad; bindings on the Controls tab) -->
+                <Border x:Name="GtaWheelCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                    <StackPanel>
+                        <TextBlock Text="Wheel &amp; pedals" Style="{StaticResource CardHeader}"/>
+                        <CheckBox x:Name="GtaWheelBox" Content="Drive with the wheel and pedals" Checked="GtaWheel_Changed" Unchecked="GtaWheel_Changed"
+                                  ToolTip="The wheel and pedals reach the game as a virtual Xbox pad (ViGEmBus). Set the bindings on the Controls tab."/>
+                        <TextBlock x:Name="GtaPadStatus" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                        <TextBlock x:Name="GtaPadLive" FontSize="12" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   FontFamily="Cascadia Mono, Consolas"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Force feedback (NFSU2: the game's own wheel effects; GTA VI: made from the car's motion and the game's rumble) -->
                 <Border x:Name="FfbCard" Style="{StaticResource Card}" Visibility="Collapsed">
                     <StackPanel>
                         <TextBlock Text="Force feedback" Style="{StaticResource CardHeader}"/>
@@ -84,23 +96,32 @@
                             <Slider x:Name="FfbStrengthSlider" Grid.Row="0" Grid.Column="1" Margin="10,4" Minimum="0" Maximum="150" TickFrequency="5"
                                     IsSnapToTickEnabled="True" ValueChanged="FfbSlider_ValueChanged" ToolTip="All of the game's effects together."/>
                             <TextBlock x:Name="FfbStrengthText" Grid.Row="0" Grid.Column="2" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Row="1" Text="Steering force" VerticalAlignment="Center" ToolTip="The force the game puts on the steering as the car turns and grips."/>
+                            <TextBlock x:Name="FfbConstantLabel" Grid.Row="1" Text="Steering force" VerticalAlignment="Center" ToolTip="The force the game puts on the steering as the car turns and grips."/>
                             <Slider x:Name="FfbConstantSlider" Grid.Row="1" Grid.Column="1" Margin="10,4" Minimum="0" Maximum="100" TickFrequency="5"
                                     IsSnapToTickEnabled="True" ValueChanged="FfbSlider_ValueChanged" ToolTip="The force the game puts on the steering as the car turns and grips."/>
                             <TextBlock x:Name="FfbConstantText" Grid.Row="1" Grid.Column="2" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Row="2" Text="Vibrations" VerticalAlignment="Center" ToolTip="Road, engine and impact vibrations."/>
+                            <TextBlock x:Name="FfbVibrationLabel" Grid.Row="2" Text="Vibrations" VerticalAlignment="Center" ToolTip="Road, engine and impact vibrations."/>
                             <Slider x:Name="FfbVibrationSlider" Grid.Row="2" Grid.Column="1" Margin="10,4" Minimum="0" Maximum="100" TickFrequency="5"
                                     IsSnapToTickEnabled="True" ValueChanged="FfbSlider_ValueChanged" ToolTip="Road, engine and impact vibrations."/>
                             <TextBlock x:Name="FfbVibrationText" Grid.Row="2" Grid.Column="2" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Row="3" Text="Centring" VerticalAlignment="Center" ToolTip="The spring that centres the wheel (when stopped)."/>
+                            <TextBlock x:Name="FfbSpringLabel" Grid.Row="3" Text="Centring" VerticalAlignment="Center" ToolTip="The spring that centres the wheel (when stopped)."/>
                             <Slider x:Name="FfbSpringSlider" Grid.Row="3" Grid.Column="1" Margin="10,4" Minimum="0" Maximum="100" TickFrequency="5"
                                     IsSnapToTickEnabled="True" ValueChanged="FfbSlider_ValueChanged" ToolTip="The spring that centres the wheel (when stopped)."/>
                             <TextBlock x:Name="FfbSpringText" Grid.Row="3" Grid.Column="2" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Row="4" Text="Damper" VerticalAlignment="Center" ToolTip="The weight the game adds to the wheel."/>
+                            <TextBlock x:Name="FfbDamperLabel" Grid.Row="4" Text="Damper" VerticalAlignment="Center" ToolTip="The weight the game adds to the wheel."/>
                             <Slider x:Name="FfbDamperSlider" Grid.Row="4" Grid.Column="1" Margin="10,4" Minimum="0" Maximum="100" TickFrequency="5"
                                     IsSnapToTickEnabled="True" ValueChanged="FfbSlider_ValueChanged" ToolTip="The weight the game adds to the wheel."/>
                             <TextBlock x:Name="FfbDamperText" Grid.Row="4" Grid.Column="2" FontWeight="SemiBold" TextAlignment="Right" VerticalAlignment="Center"/>
                         </Grid>
+                        <!-- GTA VI: which way the forces push -->
+                        <DockPanel x:Name="FfbGtaRow" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Button DockPanel.Dock="Right" Content="Test →" Padding="10,3" Margin="6,0,0,0" Click="FfbTest_Click" Tag="1"
+                                    ToolTip="Pushes the wheel right for a moment. If it goes left, tick Invert."/>
+                            <Button DockPanel.Dock="Right" Content="← Test" Padding="10,3" Click="FfbTest_Click" Tag="-1"
+                                    ToolTip="Pushes the wheel left for a moment. If it goes right, tick Invert."/>
+                            <CheckBox x:Name="FfbInvertBox" Content="Invert" VerticalAlignment="Center" Checked="FfbInvert_Changed" Unchecked="FfbInvert_Changed"
+                                      ToolTip="For a wheel that the forces turn the wrong way: Test → should push it right."/>
+                        </DockPanel>
                         <TextBlock x:Name="FfbStatus" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,10,0,0"/>
                         <ItemsControl x:Name="FfbList" Margin="0,8,0,0">
                             <ItemsControl.ItemTemplate>
@@ -119,7 +140,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Button Content="Set up the Chrome extension" HorizontalAlignment="Left" Margin="0,10,0,0" Click="ChromeExtension_Click"
+                        <Button x:Name="ChromeExtensionButton" Content="Set up the Chrome extension" HorizontalAlignment="Left" Margin="0,10,0,0" Click="ChromeExtension_Click"
                                 ToolTip="The game needs the SimEffects extension in Chrome. This opens Chrome's extensions page and copies the folder to load."/>
                     </StackPanel>
                 </Border>

@@ -35,6 +35,36 @@
                          ToolTip="Azimuth's force feedback strength"/>
                 <TextBlock Text="%" Margin="6,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
             </StackPanel>
+            <!-- GTA VI: how the wheel turns into the pad's stick (saved as they change) -->
+            <WrapPanel x:Name="GtaSettingsRow" Orientation="Horizontal" Margin="0,12,0,0" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
+                    <TextBlock Text="Rotation" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="GtaRotationBox" Width="60" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
+                             ToolTip="The wheel's full rotation, lock to lock, in degrees: as set on the wheel (or its driver)"/>
+                    <TextBlock Text="°" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
+                    <TextBlock Text="Full lock at" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="GtaLockBox" Width="60" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
+                             ToolTip="Degrees of wheel, lock to lock, that turn the car's wheels all the way in the game. Lower is quicker steering."/>
+                    <TextBlock Text="°" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
+                    <TextBlock Text="Deadzone fix" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="GtaDeadzoneBox" Width="48" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
+                             ToolTip="The game ignores the stick near the middle. This starts the stick past that, so a little wheel steers a little. Raise it if the first few degrees do nothing; lower it if the car twitches as the wheel leaves the middle."/>
+                    <TextBlock Text="%" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
+                    <TextBlock Text="Pedal deadzone" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="GtaPedalBox" Width="48" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
+                             ToolTip="How far a pedal goes before it does anything"/>
+                    <TextBlock Text="%" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+                <CheckBox x:Name="GtaDrivingOnlyBox" Content="Wheel and pedals only in the driver's seat" Margin="0,0,0,6" VerticalAlignment="Center"
+                          Checked="GtaDrivingOnly_Changed" Unchecked="GtaDrivingOnly_Changed"
+                          ToolTip="On foot the wheel and pedals are left alone, so a pad, or the keyboard and mouse, work as usual. The wheel's buttons always work."/>
+            </WrapPanel>
         </StackPanel>
         <Border x:Name="BindingBox" Grid.Row="2" CornerRadius="8" Background="{DynamicResource RoomBrush}" Padding="6">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

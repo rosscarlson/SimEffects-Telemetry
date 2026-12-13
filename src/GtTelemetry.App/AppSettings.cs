@@ -119,6 +119,49 @@ public sealed class AppSettings
 
     public int FfbDamper { get; set; } = 100;
 
+    /// <summary>GTA VI: drive with the wheel and pedals through a virtual Xbox pad.</summary>
+    public bool GtaWheelEnabled { get; set; } = true;
+
+    /// <summary>GTA VI: binding name → control, in Azimuth's form (Gta/GtaControls.cs).</summary>
+    public Dictionary<string, string> GtaBindings { get; set; } = [];
+
+    /// <summary>GTA VI's bindings were started from Azimuth's (once).</summary>
+    public bool GtaBindingsImported { get; set; }
+
+    /// <summary>GTA VI: the wheel's rotation, lock to lock, degrees.</summary>
+    public int GtaRotation { get; set; } = 900;
+
+    /// <summary>GTA VI: degrees of wheel, lock to lock, that turn the car's wheels all the way.</summary>
+    public int GtaSteeringLock { get; set; } = 540;
+
+    /// <summary>GTA VI: the game's stick deadzone to step over, percent.</summary>
+    public int GtaDeadzone { get; set; } = 15;
+
+    public int GtaPedalDeadzone { get; set; } = 3;
+
+    /// <summary>GTA VI: steering response, percent; 100 is straight, more is gentler near the middle.</summary>
+    public int GtaLinearity { get; set; } = 100;
+
+    /// <summary>GTA VI: the wheel and pedals only steer and drive in the driver's seat (on foot they're left alone).</summary>
+    public bool GtaAxesOnlyWhenDriving { get; set; } = true;
+
+    /// <summary>GTA VI force feedback (made from the car's motion and the game's rumble; Core/Gta/GtaForces.cs). The
+    /// wheel is <see cref="FfbWheel"/>, shared with NFSU2.</summary>
+    public bool GtaFfbEnabled { get; set; } = true;
+
+    public int GtaFfbStrength { get; set; } = 60;
+
+    public int GtaFfbCornering { get; set; } = 80;
+
+    public int GtaFfbVibration { get; set; } = 60;
+
+    public int GtaFfbSpring { get; set; } = 60;
+
+    public int GtaFfbDamper { get; set; } = 40;
+
+    /// <summary>GTA VI: the cornering force pushes the other way (for a wheel that turns the wrong way).</summary>
+    public bool GtaFfbInvert { get; set; }
+
     /// <summary>Azimuth Telemetry's settings were carried over (once).</summary>
     public bool ImportedAzimuthTelemetry { get; set; }
 
@@ -145,6 +188,7 @@ public sealed class AppSettings
             var s = File.Exists(FilePath) ? JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json) ?? new AppSettings() : new AppSettings();
             s.StartStopKey ??= new HotkeyBinding();
             s.AzimuthCamera ??= [];
+            s.GtaBindings ??= [];
             if (!s.ImportedAzimuthTelemetry) s.ImportAzimuthTelemetry();
             return s;
         }

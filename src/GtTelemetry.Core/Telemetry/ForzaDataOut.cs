@@ -94,9 +94,11 @@ public static class ForzaDataOut
             s[BrakeOffset] = Unit(f.Brake);
             s[ClutchOffset] = Unit(f.Clutch);
             s[HandBrake] = Unit(f.Handbrake);
-            s[GearOffset] = f.Gear < 0 ? (byte)0 : f.Gear == 0 ? NeutralGear : (byte)Math.Min(f.Gear, 10);
             s[SteerOffset] = (byte)Signed(f.Steer);
         }
+        // The gear goes out even when not driving (as the last one, from the streamer), so pausing doesn't look like a
+        // shift to a gear-shift effect.
+        s[GearOffset] = f.Gear < 0 ? (byte)0 : f.Gear == 0 ? NeutralGear : (byte)Math.Min(f.Gear, 10);
         if (format == ForzaFormat.Dash) return dash;
 
         var wide = new byte[HorizonSize];
