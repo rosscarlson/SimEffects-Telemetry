@@ -384,6 +384,17 @@ public class GtaCentreTests
         s.GtaLinearity = 117;
         Assert.Equal(GtaProfile.Custom, GtaProfile.Matching(s));
     }
+
+    [Fact]
+    public void OldProfileMiddlesAreUpgraded()
+    {
+        var s = new GtTelemetry.App.AppSettings { GtaRestTenths = 15, GtaEaseTenths = 20 };   // Street in 0.7.1
+        GtaProfile.Upgrade(s);
+        Assert.Equal("Street", GtaProfile.Matching(s));
+        var custom = new GtTelemetry.App.AppSettings { GtaProfile = GtaProfile.Custom, GtaRestTenths = 15, GtaEaseTenths = 20 };
+        GtaProfile.Upgrade(custom);
+        Assert.Equal(15, custom.GtaRestTenths);   // set by hand: left alone
+    }
 }
 
 public class GtaRunawayTests

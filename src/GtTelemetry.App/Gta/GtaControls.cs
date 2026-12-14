@@ -35,11 +35,27 @@ public sealed record GtaProfile(string Name, string About, int SteeringLock, int
 
     public static readonly GtaProfile[] All =
     [
-        new("Street", "Everyday driving: 540° to full lock, straight response.", 540, 100, 15, 20, true),
-        new("Sport", "Quicker: 450° to full lock, a tighter middle.", 450, 100, 8, 10, true),
-        new("Cruise", "Relaxed: 720° to full lock, gentle near the middle.", 720, 140, 15, 30, false),
-        new("Drift", "Fast hands: 360° to full lock, quick counter-steer.", 360, 100, 5, 5, true),
+        new("Street", "Everyday driving: 540° to full lock, straight response.", 540, 100, 5, 0, true),
+        new("Sport", "Quicker: 450° to full lock, a tighter middle.", 450, 100, 3, 0, true),
+        new("Cruise", "Relaxed: 720° to full lock, gentle near the middle.", 720, 140, 10, 10, false),
+        new("Drift", "Fast hands: 360° to full lock, quick counter-steer.", 360, 100, 0, 0, true),
     ];
+
+    /// <summary>The middles the profiles had in 0.7.1 (rest, ease in tenths of a degree): wide enough that the first few
+    /// degrees of wheel did nothing in the game.</summary>
+    private static readonly Dictionary<string, (int rest, int ease)> Before = new()
+    {
+        ["Street"] = (15, 20), ["Sport"] = (8, 10), ["Cruise"] = (15, 30), ["Drift"] = (5, 5),
+    };
+
+    /// <summary>Settings still on a profile's old middle get its new one.</summary>
+    public static void Upgrade(AppSettings s)
+    {
+        if (!Before.TryGetValue(s.GtaProfile, out var old) || s.GtaRestTenths != old.rest || s.GtaEaseTenths != old.ease) return;
+        var p = All.Single(p => p.Name == s.GtaProfile);
+        s.GtaRestTenths = p.RestTenths;
+        s.GtaEaseTenths = p.EaseTenths;
+    }
 
     public void ApplyTo(AppSettings s)
     {

@@ -76,7 +76,7 @@ The pad is one of two:
 Steering: full lock is the stick all the way, reached at the "Full lock at" degrees of wheel (lock to lock), shaped by
 Response (a power curve). The middle:
 
-- **Centre zone**: wheel within this of the middle (1.5° by default) reads as centred, for a wheel resting a little off.
+- **Centre zone**: wheel within this of the middle (0.5° by default) reads as centred, for a wheel resting a little off.
 - **Deadzone fix and Centre ease**: the game ignores a stick near the middle, so past the centre zone the stick starts
   at the deadzone fix (15%). Rather than stepping there, it eases up over Centre ease degrees (a smoothstep), so a fix set
   a little high isn't a jolt; past that it's the plain curve.

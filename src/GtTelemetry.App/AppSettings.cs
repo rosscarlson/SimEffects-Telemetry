@@ -149,10 +149,10 @@ public sealed class AppSettings
     public string GtaProfile { get; set; } = "Street";
 
     /// <summary>GTA VI: wheel within this many tenths of a degree of the middle reads as centred.</summary>
-    public int GtaRestTenths { get; set; } = 15;
+    public int GtaRestTenths { get; set; } = 5;
 
     /// <summary>GTA VI: tenths of a degree over which the stick eases up to the game's deadzone (0: a step).</summary>
-    public int GtaEaseTenths { get; set; } = 20;
+    public int GtaEaseTenths { get; set; } = 0;
 
     /// <summary>GTA VI: a quick turn through the middle (a counter-steer) skips the rest zone and the deadzone.</summary>
     public bool GtaReversalAssist { get; set; } = true;
@@ -175,7 +175,7 @@ public sealed class AppSettings
     /// wheel is <see cref="FfbWheel"/>, shared with NFSU2.</summary>
     public bool GtaFfbEnabled { get; set; } = true;
 
-    public int GtaFfbStrength { get; set; } = 60;
+    public int GtaFfbStrength { get; set; } = 100;
 
     public int GtaFfbCornering { get; set; } = 80;
 
@@ -215,6 +215,7 @@ public sealed class AppSettings
             s.StartStopKey ??= new HotkeyBinding();
             s.AzimuthCamera ??= [];
             s.GtaBindings ??= [];
+            Gta.GtaProfile.Upgrade(s);
             if (!s.ImportedAzimuthTelemetry) s.ImportAzimuthTelemetry();
             return s;
         }
