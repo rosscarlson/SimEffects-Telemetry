@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -311,7 +311,7 @@ public partial class ControlsView : UserControl, IAppView
     {
         if (state == null) return;
         var st = state.Settings;
-        ControlsIntro.Text = "Your wheel and pedals reach GTA as a virtual Xbox pad. Bind… listens for the control; changes are used straight away. " +
+        ControlsIntro.Text = "Your wheel and pedals reach GTA as a pad. Bind… listens for the control; changes are used straight away. " +
             "Keep GTA's own controller settings at their defaults.";
         ControlsSettingsRow.Visibility = ControlsActions.Visibility = Visibility.Collapsed;
         DiagramBox.Visibility = BindingBox.Visibility = CaptureText.Visibility = Visibility.Visible;
@@ -331,6 +331,17 @@ public partial class ControlsView : UserControl, IAppView
             GtaDeadzoneBox.Text = st.GtaDeadzone.ToString();
             GtaPedalBox.Text = st.GtaPedalDeadzone.ToString();
             GtaDrivingOnlyBox.IsChecked = st.GtaAxesOnlyWhenDriving;
+            GtaInGamePadBox.IsChecked = st.GtaInGamePad;
+            GtaGasFullBox.Text = st.GtaThrottleFull.ToString();
+            GtaBrakeFullBox.Text = st.GtaBrakeFull.ToString();
+            GtaGasCurveBox.Text = st.GtaThrottleCurve.ToString();
+            GtaBrakeCurveBox.Text = st.GtaBrakeCurve.ToString();
+            if (GtaProfileBox.Items.Count == 0)
+            {
+                foreach (var p in GtaProfile.All) GtaProfileBox.Items.Add(p.Name);
+                GtaProfileBox.Items.Add(GtaProfile.Custom);
+            }
+            ShowGtaSteering();
             loading = false;
             controlsLoaded = true;
             controlsDirty = false;
@@ -359,6 +370,59 @@ public partial class ControlsView : UserControl, IAppView
         else if (box == GtaLockBox) box.Text = (st.GtaSteeringLock = Read(st.GtaSteeringLock, 90, 2520)).ToString();
         else if (box == GtaDeadzoneBox) box.Text = (st.GtaDeadzone = Read(st.GtaDeadzone, 0, 50)).ToString();
         else if (box == GtaPedalBox) box.Text = (st.GtaPedalDeadzone = Read(st.GtaPedalDeadzone, 0, 50)).ToString();
+        else if (box == GtaResponseBox) box.Text = (st.GtaLinearity = Read(st.GtaLinearity, 30, 300)).ToString();
+        else if (box == GtaRestBox) st.GtaRestTenths = ReadTenths(box.Text, st.GtaRestTenths, 50);
+        else if (box == GtaEaseBox) st.GtaEaseTenths = ReadTenths(box.Text, st.GtaEaseTenths, 100);
+        else if (box == GtaGasFullBox) box.Text = (st.GtaThrottleFull = Read(st.GtaThrottleFull, 30, 100)).ToString();
+        else if (box == GtaBrakeFullBox) box.Text = (st.GtaBrakeFull = Read(st.GtaBrakeFull, 30, 100)).ToString();
+        else if (box == GtaGasCurveBox) box.Text = (st.GtaThrottleCurve = Read(st.GtaThrottleCurve, 30, 300)).ToString();
+        else if (box == GtaBrakeCurveBox) box.Text = (st.GtaBrakeCurve = Read(st.GtaBrakeCurve, 30, 300)).ToString();
+        st.GtaProfile = GtaProfile.Matching(st);
+        ShowGtaSteering();
+        st.Save();
+    }
+
+    /// <summary>Degrees with one decimal as tenths, clamped to 0-<paramref name="max"/>.</summary>
+    private static int ReadTenths(string text, int fallback, int max) =>
+        double.TryParse(text.Trim().TrimEnd('°'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out double d)
+            ? Math.Clamp((int)Math.Round(d * 10), 0, max) : fallback;
+
+    /// <summary>The steering settings a profile sets, and the profile.</summary>
+    private void ShowGtaSteering()
+    {
+        if (state == null) return;
+        var st = state.Settings;
+        bool was = loading;
+        loading = true;
+        GtaLockBox.Text = st.GtaSteeringLock.ToString();
+        GtaResponseBox.Text = st.GtaLinearity.ToString();
+        GtaRestBox.Text = (st.GtaRestTenths / 10.0).ToString("0.0");
+        GtaEaseBox.Text = (st.GtaEaseTenths / 10.0).ToString("0.0");
+        GtaReversalBox.IsChecked = st.GtaReversalAssist;
+        GtaProfileBox.SelectedItem = GtaProfile.Matching(st);
+        loading = was;
+    }
+
+    private void GtaProfile_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (loading || state == null || GtaProfileBox.SelectedItem is not string name) return;
+        if (GtaProfile.All.FirstOrDefault(p => p.Name == name) is not { } profile) return;
+        profile.ApplyTo(state.Settings);
+        ShowGtaSteering();
+        state.Settings.Save();
+    }
+
+    private void GtaCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (loading || state == null) return;
+        var st = state.Settings;
+        if (sender == GtaReversalBox)
+        {
+            st.GtaReversalAssist = GtaReversalBox.IsChecked == true;
+            st.GtaProfile = GtaProfile.Matching(st);
+            ShowGtaSteering();
+        }
+        else if (sender == GtaInGamePadBox) st.GtaInGamePad = GtaInGamePadBox.IsChecked == true;
         st.Save();
     }
 

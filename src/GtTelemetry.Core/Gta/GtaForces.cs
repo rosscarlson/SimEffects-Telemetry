@@ -87,3 +87,63 @@ public static class GtaForceModel
 
     private static uint Period(byte large, byte small) => large * 0.8 >= small * 0.5 ? LowPeriodUs : HighPeriodUs;
 }
+
+/// <summary>
+/// A safety catch for the constant force: if it pushes the wheel away from the middle and the wheel goes that way fast,
+/// well off centre, for a moment (hands off, and the force the wrong way round for this wheel), the force stops until
+/// the wheel is back near the middle. Centring and cornering never do that to a wheel left alone.
+/// </summary>
+public sealed class GtaRunaway
+{
+    /// <summary>Wheel speed away from the middle that counts, degrees a second.</summary>
+    public const double Fast = 180;
+
+    /// <summary>How far off centre before it counts, degrees.</summary>
+    public const double Off = 60;
+
+    /// <summary>How long it has to keep going, s.</summary>
+    public const double For = 0.15;
+
+    /// <summary>Back within this of the middle and the force comes back, degrees.</summary>
+    public const double Back = 20;
+
+    private double lastDegrees = double.NaN, lastTime, since = double.NaN;
+
+    /// <summary>The force is stopped.</summary>
+    public bool Tripped { get; private set; }
+
+    /// <summary>Times it has tripped.</summary>
+    public int Trips { get; private set; }
+
+    /// <summary>The constant force to play: <paramref name="constant"/> (positive pushes right), or 0 while tripped.
+    /// <paramref name="degrees"/> is the wheel's angle (positive right) at <paramref name="now"/> (s).</summary>
+    public int Filter(int constant, double degrees, double now)
+    {
+        double speed = double.IsNaN(lastDegrees) || now <= lastTime ? 0 : (degrees - lastDegrees) / (now - lastTime);
+        lastDegrees = degrees;
+        lastTime = now;
+        if (Tripped)
+        {
+            if (Math.Abs(degrees) < Back) Tripped = false;
+            else return 0;
+        }
+        int side = Math.Sign(degrees);
+        bool away = Math.Abs(degrees) > Off && side != 0 && Math.Sign(constant) == side && speed * side > Fast;
+        if (!away) since = double.NaN;
+        else if (double.IsNaN(since)) since = now;
+        else if (now - since >= For)
+        {
+            Tripped = true;
+            Trips++;
+            since = double.NaN;
+            return 0;
+        }
+        return constant;
+    }
+
+    public void Reset()
+    {
+        lastDegrees = since = double.NaN;
+        Tripped = false;
+    }
+}

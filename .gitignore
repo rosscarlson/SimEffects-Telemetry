@@ -10,6 +10,10 @@ tools/scratch/
 # Azimuth-Span build output (built by GtTelemetry.App.csproj)
 AzimuthSpan/build/
 AzimuthSpan/out/
+
+# SimEffectsPad build output (built by GtTelemetry.App.csproj)
+SimEffectsPad/build/
+SimEffectsPad/out/
 probes/
 
 # Python bytecode

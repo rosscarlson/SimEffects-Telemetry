@@ -72,3 +72,12 @@ version 3 or later (GPL-3.0-or-later).
 
 The virtual Xbox pad uses [Nefarius.ViGEm.Client](https://github.com/nefarius/ViGEm.NET) (MIT) and needs the
 [ViGEmBus](https://github.com/nefarius/ViGEmBus) driver installed.
+
+The in-game pad mod (`SimEffectsPad/`) declares SDL 3's virtual joystick structure and calls SDL functions as given in
+[SDL](https://github.com/libsdl-org/SDL)'s public header `SDL_joystick.h` (zlib licence); it uses the SDL3.dll that
+VODKA ships and includes none of SDL's code.
+
+Ideas, not code: the in-game pad (a VODKA mod adding a virtual gamepad to VODKA's SDL), easing the stick into the
+game's deadzone, a counter-steer assist, pedal end points and curves, and steering profiles were suggested by
+[Slime Steers](https://github.com/BinnarrZ27/SlimeSteers) (GPL-3.0-or-later). This app's versions were written
+separately; none of its code is used.

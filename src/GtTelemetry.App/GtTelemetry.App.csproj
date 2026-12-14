@@ -11,7 +11,7 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <AssemblyName>SimEffectsTelemetry</AssemblyName>
     <RootNamespace>GtTelemetry.App</RootNamespace>
-    <Version>0.7</Version>
+    <Version>0.7.1</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
@@ -45,6 +45,18 @@
   </ItemGroup>
   <Target Name="BuildAzimuthSpan" BeforeTargets="PrepareForBuild" Inputs="$(ShimDir)src\span.c;$(ShimDir)src\span.def" Outputs="$(ShimDir)out\dinput8.dll">
     <Exec Command="&quot;$(ShimDir)build.cmd&quot;" />
+  </Target>
+
+  <!-- The SimEffectsPad mod (C, ..\..\SimEffectsPad) is built with the VS Build Tools and embedded; GTA VI's wheel
+       service installs it in VODKA's mods folder, where it gives the wheel to the game as a pad inside VODKA. -->
+  <PropertyGroup>
+    <PadModDir>$(MSBuildThisFileDirectory)..\..\SimEffectsPad\</PadModDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(PadModDir)out\SimEffectsPad.dll" LogicalName="SimEffectsPad.dll" Link="SimEffectsPad\SimEffectsPad.dll" />
+  </ItemGroup>
+  <Target Name="BuildSimEffectsPad" BeforeTargets="PrepareForBuild" Inputs="$(PadModDir)src\pad.c" Outputs="$(PadModDir)out\SimEffectsPad.dll">
+    <Exec Command="&quot;$(PadModDir)build.cmd&quot;" />
   </Target>
 
 </Project>

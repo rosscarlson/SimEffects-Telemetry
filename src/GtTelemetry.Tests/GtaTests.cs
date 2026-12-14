@@ -299,3 +299,131 @@ public class GtaControlsTests
         Assert.Contains("menu", pad.Buttons);
     }
 }
+
+public class GtaCentreTests
+{
+    private static readonly GtaCentre Eased = new(1.5, 2, false);
+
+    private static double At(double degrees, GtaCentre centre, bool snap = false) =>
+        GtaSteering.Stick(0.5 + degrees / 900, 900, 540, 0.15, 1, centre, snap);
+
+    [Fact]
+    public void EaseStartsFromZeroAndRisesSteadily()
+    {
+        Assert.Equal(0, At(1.5, Eased), 9);
+        double prev = 0;
+        for (double d = 1.55; d <= 10; d += 0.05)
+        {
+            double x = At(d, Eased);
+            Assert.True(x >= prev, $"{d}: {x} < {prev}");
+            Assert.True(x - prev < 0.03, $"{d}: a jump of {x - prev}");
+            prev = x;
+        }
+    }
+
+    [Fact]
+    public void PastTheEaseItIsThePlainCurve()
+    {
+        Assert.Equal(At(20, GtaCentre.Plain), At(20, Eased), 9);
+        Assert.Equal(1, At(270, Eased), 6);
+    }
+
+    [Fact]
+    public void ZeroEaseIsTheOldStep()
+    {
+        Assert.True(At(1.6, new GtaCentre(1.5, 0)) >= 0.15);
+    }
+
+    [Fact]
+    public void SnapSkipsTheRestZone()
+    {
+        Assert.Equal(0, At(1, Eased));
+        Assert.True(At(1, Eased, snap: true) >= 0.15);
+        Assert.True(At(-0.3, Eased, snap: true) <= -0.15);
+    }
+
+    [Fact]
+    public void QuickReversalSnapsUntilTheWheelSettles()
+    {
+        var r = new GtaReversal();
+        Assert.False(r.Update(20, 1.5, 0.00));
+        Assert.False(r.Update(0, 1.5, 0.05));
+        Assert.True(r.Update(-0.5, 1.5, 0.10));     // crossed within the window
+        Assert.True(r.Update(-10, 1.5, 0.20));
+        Assert.True(r.Update(0, 1.5, 0.30));        // back in the middle, not settled yet
+        Assert.False(r.Update(0, 1.5, 0.50));       // settled
+        Assert.False(r.Update(0.5, 1.5, 0.60));
+    }
+
+    [Fact]
+    public void SlowReversalDoesNotSnap()
+    {
+        var r = new GtaReversal();
+        r.Update(20, 1.5, 0);
+        r.Update(0, 1.5, 0.1);
+        Assert.False(r.Update(-5, 1.5, 1.0));
+    }
+
+    [Fact]
+    public void PedalFullPointAndCurve()
+    {
+        Assert.Equal(1, GtaSteering.Pedal(0.8, 0, 0.8), 6);
+        Assert.Equal(0.5, GtaSteering.Pedal(0.4, 0, 0.8), 6);
+        Assert.Equal(0.25, GtaSteering.Pedal(0.5, 0, 1, 2), 6);
+        Assert.Equal(0, GtaSteering.Pedal(0.02, 0.03, 0.8, 2));
+    }
+
+    [Fact]
+    public void ProfilesSetAndMatch()
+    {
+        var s = new GtTelemetry.App.AppSettings();
+        Assert.Equal("Street", GtaProfile.Matching(s));    // the defaults are Street
+        GtaProfile.All.Single(p => p.Name == "Drift").ApplyTo(s);
+        Assert.Equal("Drift", GtaProfile.Matching(s));
+        Assert.Equal(360, s.GtaSteeringLock);
+        s.GtaLinearity = 117;
+        Assert.Equal(GtaProfile.Custom, GtaProfile.Matching(s));
+    }
+}
+
+public class GtaRunawayTests
+{
+    /// <summary>Plays the wheel from <paramref name="from"/> degrees at <paramref name="speed"/> degrees a second for
+    /// <paramref name="seconds"/>, in 4 ms ticks, with <paramref name="constant"/>; the last force played.</summary>
+    private static int Run(GtaRunaway r, int constant, double from, double speed, double seconds, ref double t)
+    {
+        int played = constant;
+        for (double d = 0; d < seconds; d += 0.004, t += 0.004) played = r.Filter(constant, from + speed * d, t);
+        return played;
+    }
+
+    [Fact]
+    public void WheelSpinningWithAnOutwardForceStopsIt()
+    {
+        // The cutscene: a push left (negative) and the wheel running left from -70°.
+        var r = new GtaRunaway();
+        double t = 0;
+        Assert.Equal(0, Run(r, -2000, -70, -900, 0.3, ref t));
+        Assert.True(r.Tripped);
+        // Still off while the wheel is out there, back once it's near the middle.
+        Assert.Equal(0, Run(r, -2000, -200, 0, 0.5, ref t));
+        Assert.Equal(-2000, Run(r, -2000, -5, 0, 0.1, ref t));
+        Assert.False(r.Tripped);
+        Assert.Equal(1, r.Trips);
+    }
+
+    [Fact]
+    public void CentringAndSteeringDontTripIt()
+    {
+        var r = new GtaRunaway();
+        double t = 0;
+        // Centring pushes back (positive) while the driver turns left hard.
+        Assert.Equal(2000, Run(r, 2000, -70, -900, 0.5, ref t));
+        // The wheel returning to the middle with the force.
+        Assert.Equal(2000, Run(r, 2000, -300, 900, 0.3, ref t));
+        // A quick outward flick shorter than the catch's time.
+        Assert.Equal(-2000, Run(r, -2000, -70, -900, 0.1, ref t));
+        Assert.Equal(-2000, Run(r, -2000, -160, 0, 0.1, ref t));
+        Assert.False(r.Tripped);
+    }
+}

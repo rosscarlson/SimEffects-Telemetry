@@ -138,7 +138,7 @@ public partial class MainWindow
 
     private void ShowGtaWheel(GtaWheel w)
     {
-        GtaPadStatus.Text = w.PadStatus;
+        GtaPadStatus.Text = w.PadStatus + (w.ModStatus is { } mod && !w.InGame ? "\n" + mod : "");
         GtaPadStatus.Foreground = w.PadError ? (System.Windows.Media.Brush)FindResource("ErrorTextBrush") : (System.Windows.Media.Brush)FindResource("TextSecondaryBrush");
         var p = w.Pad;
         var m = state.Gta.Latest.Motion;

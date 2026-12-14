@@ -7,9 +7,54 @@ namespace GtTelemetry.App.Gta;
 /// <summary>How the wheel and pedals drive GTA: the settings the mapping uses.</summary>
 public sealed record GtaTuning(double Rotation, double SteeringLock, double Deadzone, double PedalDeadzone, double Linearity, bool AxesOnlyWhenDriving)
 {
+    public GtaCentre Centre { get; init; } = GtaCentre.Plain;
+
+    /// <summary>Where each pedal gives all of its trigger (part of its travel), and its curve (1 straight).</summary>
+    public double ThrottleFull { get; init; } = 1;
+    public double BrakeFull { get; init; } = 1;
+    public double ThrottleCurve { get; init; } = 1;
+    public double BrakeCurve { get; init; } = 1;
+
     public static GtaTuning From(AppSettings s) => new(
         Math.Clamp(s.GtaRotation, 180, 2520), Math.Clamp(s.GtaSteeringLock, 90, 2520), s.GtaDeadzone / 100.0,
-        s.GtaPedalDeadzone / 100.0, s.GtaLinearity / 100.0, s.GtaAxesOnlyWhenDriving);
+        s.GtaPedalDeadzone / 100.0, s.GtaLinearity / 100.0, s.GtaAxesOnlyWhenDriving)
+    {
+        Centre = new GtaCentre(Math.Clamp(s.GtaRestTenths, 0, 50) / 10.0, Math.Clamp(s.GtaEaseTenths, 0, 100) / 10.0, s.GtaReversalAssist),
+        ThrottleFull = Math.Clamp(s.GtaThrottleFull, 30, 100) / 100.0,
+        BrakeFull = Math.Clamp(s.GtaBrakeFull, 30, 100) / 100.0,
+        ThrottleCurve = Math.Clamp(s.GtaThrottleCurve, 30, 300) / 100.0,
+        BrakeCurve = Math.Clamp(s.GtaBrakeCurve, 30, 300) / 100.0,
+    };
+}
+
+/// <summary>Ready-made steering setups: how much wheel is full lock, the response, and the middle. Choosing one sets
+/// those settings; changing any of them afterwards makes it Custom.</summary>
+public sealed record GtaProfile(string Name, string About, int SteeringLock, int Linearity, int RestTenths, int EaseTenths, bool ReversalAssist)
+{
+    public const string Custom = "Custom";
+
+    public static readonly GtaProfile[] All =
+    [
+        new("Street", "Everyday driving: 540° to full lock, straight response.", 540, 100, 15, 20, true),
+        new("Sport", "Quicker: 450° to full lock, a tighter middle.", 450, 100, 8, 10, true),
+        new("Cruise", "Relaxed: 720° to full lock, gentle near the middle.", 720, 140, 15, 30, false),
+        new("Drift", "Fast hands: 360° to full lock, quick counter-steer.", 360, 100, 5, 5, true),
+    ];
+
+    public void ApplyTo(AppSettings s)
+    {
+        s.GtaSteeringLock = SteeringLock;
+        s.GtaLinearity = Linearity;
+        s.GtaRestTenths = RestTenths;
+        s.GtaEaseTenths = EaseTenths;
+        s.GtaReversalAssist = ReversalAssist;
+        s.GtaProfile = Name;
+    }
+
+    /// <summary>The profile the settings match, or <see cref="Custom"/>.</summary>
+    public static string Matching(AppSettings s) =>
+        All.FirstOrDefault(p => p.SteeringLock == s.GtaSteeringLock && p.Linearity == s.GtaLinearity && p.RestTenths == s.GtaRestTenths
+            && p.EaseTenths == s.GtaEaseTenths && p.ReversalAssist == s.GtaReversalAssist)?.Name ?? Custom;
 }
 
 /// <summary>
@@ -96,12 +141,14 @@ public static class GtaControls
 
     /// <summary>The pad's state from the bindings' values. <paramref name="axesLive"/> false (out of the driver's seat,
     /// when the axes only steer while driving) leaves the stick and triggers alone, so a pad or the keyboard works on
-    /// foot; buttons always work, for the menus.</summary>
-    public static (PadOutput Pad, GtaInputs Inputs) Map(IReadOnlyDictionary<string, double> v, GtaTuning t, bool axesLive)
+    /// foot; buttons always work, for the menus.
+    /// <paramref name="reversal"/> (with <paramref name="now"/>, s) is the reversal assist's state, kept by the caller.</summary>
+    public static (PadOutput Pad, GtaInputs Inputs) Map(IReadOnlyDictionary<string, double> v, GtaTuning t, bool axesLive,
+        GtaReversal? reversal = null, double now = 0)
     {
         double steering = v.GetValueOrDefault("steering", 0.5);
-        double throttle = GtaSteering.Pedal(v.GetValueOrDefault("throttle"), t.PedalDeadzone);
-        double brake = GtaSteering.Pedal(v.GetValueOrDefault("brake"), t.PedalDeadzone);
+        double throttle = GtaSteering.Pedal(v.GetValueOrDefault("throttle"), t.PedalDeadzone, t.ThrottleFull, t.ThrottleCurve);
+        double brake = GtaSteering.Pedal(v.GetValueOrDefault("brake"), t.PedalDeadzone, t.BrakeFull, t.BrakeCurve);
         double handbrake = v.GetValueOrDefault("handbrake");
         var inputs = new GtaInputs((float)throttle, (float)brake, (float)handbrake, (float)GtaSteering.WheelPosition(steering));
 
@@ -112,7 +159,13 @@ public static class GtaControls
 
         if (!axesLive) return (PadOutput.Neutral with { RightX = rightX, Buttons = buttons }, inputs);
         if (handbrake > 0.5) buttons.Add("a");
-        double stick = GtaSteering.Stick(steering, t.Rotation, t.SteeringLock, t.Deadzone, t.Linearity);
+        bool snap = false;
+        if (reversal != null)
+        {
+            if (t.Centre.ReversalAssist) snap = reversal.Update((steering - 0.5) * t.Rotation, t.Centre.RestDegrees, now);
+            else reversal.Reset();
+        }
+        double stick = GtaSteering.Stick(steering, t.Rotation, t.SteeringLock, t.Deadzone, t.Linearity, t.Centre, snap);
         return (new PadOutput(stick, 0, rightX, 0, brake, throttle, buttons), inputs);
     }
 }

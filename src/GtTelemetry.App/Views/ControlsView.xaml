@@ -1,4 +1,4 @@
-<UserControl x:Class="GtTelemetry.App.Views.ControlsView"
+﻿<UserControl x:Class="GtTelemetry.App.Views.ControlsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:azimuth="clr-namespace:GtTelemetry.App.Azimuth">
@@ -38,6 +38,11 @@
             <!-- GTA VI: how the wheel turns into the pad's stick (saved as they change) -->
             <WrapPanel x:Name="GtaSettingsRow" Orientation="Horizontal" Margin="0,12,0,0" Visibility="Collapsed">
                 <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
+                    <TextBlock Text="Profile" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="GtaProfileBox" Width="110" SelectionChanged="GtaProfile_Changed"
+                              ToolTip="Ready-made steering: full lock, response and the middle. Street is everyday driving, Sport quicker, Cruise relaxed, Drift for fast counter-steering. Changing any of those makes it Custom."/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
                     <TextBlock Text="Rotation" Style="{StaticResource FieldLabel}"/>
                     <TextBox x:Name="GtaRotationBox" Width="60" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
                              ToolTip="The wheel's full rotation, lock to lock, in degrees: as set on the wheel (or its driver)"/>
@@ -56,14 +61,62 @@
                     <TextBlock Text="%" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
+                    <TextBlock Text="Response" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="GtaResponseBox" Width="48" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
+                             ToolTip="100 is straight. More is gentler near the middle and quicker towards full lock."/>
+                    <TextBlock Text="%" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
+                    <TextBlock Text="Centre zone" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="GtaRestBox" Width="48" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
+                             ToolTip="Wheel this close to the middle, either way, reads as centred. Lower is a tighter middle; raise it if the car drifts with the wheel let go."/>
+                    <TextBlock Text="°" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
+                    <TextBlock Text="Centre ease" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="GtaEaseBox" Width="48" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
+                             ToolTip="Over this many degrees past the centre zone the stick eases up to the deadzone fix, instead of stepping to it. 0 is a step."/>
+                    <TextBlock Text="°" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+                <CheckBox x:Name="GtaReversalBox" Content="Counter-steer assist" Margin="0,0,24,6" VerticalAlignment="Center"
+                          Checked="GtaCheck_Changed" Unchecked="GtaCheck_Changed"
+                          ToolTip="A quick turn of the wheel through the middle to the other side steers at once, skipping the centre zone and ease."/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
                     <TextBlock Text="Pedal deadzone" Style="{StaticResource FieldLabel}"/>
                     <TextBox x:Name="GtaPedalBox" Width="48" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
                              ToolTip="How far a pedal goes before it does anything"/>
                     <TextBlock Text="%" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
+                    <TextBlock Text="Gas full at" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="GtaGasFullBox" Width="48" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
+                             ToolTip="How far down the gas pedal gives full throttle, as part of its travel."/>
+                    <TextBlock Text="%" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
+                    <TextBlock Text="Brake full at" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="GtaBrakeFullBox" Width="48" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
+                             ToolTip="How far down the brake pedal gives full brake. Lower it for a load-cell brake you don't press all the way."/>
+                    <TextBlock Text="%" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
+                    <TextBlock Text="Gas curve" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="GtaGasCurveBox" Width="48" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
+                             ToolTip="100 is straight. More is gentler at the start of the pedal, for finer throttle."/>
+                    <TextBlock Text="%" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,24,6">
+                    <TextBlock Text="Brake curve" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="GtaBrakeCurveBox" Width="48" TextAlignment="Right" LostFocus="GtaNumber_LostFocus"
+                             ToolTip="100 is straight. More is gentler at the start of the pedal, for finer braking."/>
+                    <TextBlock Text="%" Margin="4,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
                 <CheckBox x:Name="GtaDrivingOnlyBox" Content="Wheel and pedals only in the driver's seat" Margin="0,0,0,6" VerticalAlignment="Center"
                           Checked="GtaDrivingOnly_Changed" Unchecked="GtaDrivingOnly_Changed"
                           ToolTip="On foot the wheel and pedals are left alone, so a pad, or the keyboard and mouse, work as usual. The wheel's buttons always work."/>
+                <CheckBox x:Name="GtaInGamePadBox" Content="In-game pad (VODKA mod)" Margin="24,0,0,6" VerticalAlignment="Center"
+                          Checked="GtaCheck_Changed" Unchecked="GtaCheck_Changed"
+                          ToolTip="Gives the wheel to the game as a pad inside VODKA: no ViGEmBus, and less delay. This app puts SimEffectsPad.dll in VODKA's mods folder; GTA needs a restart the first time. ViGEmBus is used until then."/>
             </WrapPanel>
         </StackPanel>
         <Border x:Name="BindingBox" Grid.Row="2" CornerRadius="8" Background="{DynamicResource RoomBrush}" Padding="6">

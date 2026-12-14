@@ -145,6 +145,32 @@ public sealed class AppSettings
     /// <summary>GTA VI: the wheel and pedals only steer and drive in the driver's seat (on foot they're left alone).</summary>
     public bool GtaAxesOnlyWhenDriving { get; set; } = true;
 
+    /// <summary>GTA VI: the steering profile last chosen (Gta/GtaControls.cs GtaProfile), or Custom.</summary>
+    public string GtaProfile { get; set; } = "Street";
+
+    /// <summary>GTA VI: wheel within this many tenths of a degree of the middle reads as centred.</summary>
+    public int GtaRestTenths { get; set; } = 15;
+
+    /// <summary>GTA VI: tenths of a degree over which the stick eases up to the game's deadzone (0: a step).</summary>
+    public int GtaEaseTenths { get; set; } = 20;
+
+    /// <summary>GTA VI: a quick turn through the middle (a counter-steer) skips the rest zone and the deadzone.</summary>
+    public bool GtaReversalAssist { get; set; } = true;
+
+    /// <summary>GTA VI: percent of each pedal's travel that gives all of its trigger, and its curve (100 straight, more
+    /// gentler at the start).</summary>
+    public int GtaThrottleFull { get; set; } = 100;
+    public int GtaBrakeFull { get; set; } = 100;
+    public int GtaThrottleCurve { get; set; } = 100;
+    public int GtaBrakeCurve { get; set; } = 100;
+
+    /// <summary>GTA VI: give the wheel to the game as a pad inside VODKA (the SimEffectsPad mod, installed into VODKA's
+    /// mods folder) rather than through ViGEmBus. ViGEmBus is still used until the mod is running.</summary>
+    public bool GtaInGamePad { get; set; } = true;
+
+    /// <summary>GTA VI: the folder vodka.exe was last seen in, so the mod can be installed before it next starts.</summary>
+    public string? GtaVodkaFolder { get; set; }
+
     /// <summary>GTA VI force feedback (made from the car's motion and the game's rumble; Core/Gta/GtaForces.cs). The
     /// wheel is <see cref="FfbWheel"/>, shared with NFSU2.</summary>
     public bool GtaFfbEnabled { get; set; } = true;

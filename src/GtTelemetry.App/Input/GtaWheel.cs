@@ -8,14 +8,19 @@ namespace GtTelemetry.App.Input;
 /// <summary>
 /// GTA VI in VODKA with a wheel, on its own thread while GTA is the game: reads the wheel and pedals (DirectInput, as
 /// the Controls tab binds them) about 250 times a second, reads the game (where the player sits, the car's motion),
-/// sends the wheel to the game as a virtual Xbox pad, and plays force feedback made from the car's motion and the
-/// game's rumble on that pad (<see cref="GtaForceModel"/>) through <see cref="FfbPlayer"/>.
+/// sends the wheel to the game as a pad, and plays force feedback made from the car's motion and the game's rumble on
+/// that pad (<see cref="GtaForceModel"/>) through <see cref="FfbPlayer"/>. The pad is the SimEffectsPad mod's, inside
+/// VODKA (<see cref="InGamePad"/>), when it's running; otherwise a virtual Xbox pad through ViGEmBus.
 /// </summary>
 public sealed class GtaWheel : IDisposable
 {
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(4);
     private static readonly TimeSpan GameTick = TimeSpan.FromMilliseconds(3);
     private static readonly TimeSpan RefreshDevices = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan CheckMod = TimeSpan.FromSeconds(3);
+    /// <summary>How long VODKA is given to show the mod, and a running mod to plug its pad in (VODKA starts its pads with
+    /// the game), before ViGEmBus is used.</summary>
+    private static readonly TimeSpan ModGrace = TimeSpan.FromSeconds(6), PlugGrace = TimeSpan.FromSeconds(60);
     private const int TestForce = 2500;
     private const int MaxStep = 600;
     private static readonly TimeSpan TestLength = TimeSpan.FromMilliseconds(700);
@@ -51,6 +56,12 @@ public sealed class GtaWheel : IDisposable
     /// <summary>What the pad sends now.</summary>
     public PadOutput Pad { get; private set; } = PadOutput.Neutral;
 
+    /// <summary>The pad is the mod's, inside VODKA.</summary>
+    public bool InGame { get; private set; }
+
+    /// <summary>The mod in VODKA's mods folder: one line, or null when it's not in use.</summary>
+    public string? ModStatus { get; private set; }
+
     /// <summary>The game's rumble now: big and small motors, 0-255.</summary>
     public (byte Large, byte Small) Rumble { get; private set; }
 
@@ -66,8 +77,15 @@ public sealed class GtaWheel : IDisposable
 
     private void Run()
     {
-        var pad = new VirtualPad();
+        var vigem = new VirtualPad();
+        InGamePad? inGame = null;
         var player = new FfbPlayer(window);
+        var reversal = new GtaReversal();
+        var runaway = new GtaRunaway();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var modCheckAt = DateTime.MinValue;
+        DateTime? waitingSince = null;   // VODKA seen, the mod's pad not plugged in yet
+        int gaveUpOn = 0;                // the VODKA (pid) whose mod didn't plug its pad in: ViGEmBus for it
         WheelInput? wheels = null;
         var refreshAt = DateTime.MinValue;
         var gameAt = DateTime.MinValue;
@@ -82,7 +100,10 @@ public sealed class GtaWheel : IDisposable
                 var s = state.Settings;
                 if (!state.UsesVodka)
                 {
-                    pad.Disconnect();
+                    vigem.Disconnect();
+                    inGame?.Want(false);
+                    InGame = false;
+                    ModStatus = null;
                     if (player.IsOpen || player.Error != null) player.Close();
                     wheels?.Dispose();
                     wheels = null;
@@ -117,28 +138,72 @@ public sealed class GtaWheel : IDisposable
                     gameAt = now + GameTick;
                 }
                 bool axesLive = !s.GtaAxesOnlyWhenDriving || !state.Gta.Attached || sample.Driving;
-                var (padOut, newInputs) = GtaControls.Map(values, GtaTuning.From(s), axesLive);
-                inputs = newInputs with { RumbleLarge = pad.Large, RumbleSmall = pad.Small };
+                var (padOut, newInputs) = GtaControls.Map(values, GtaTuning.From(s), axesLive, reversal, clock.Elapsed.TotalSeconds);
+                byte large = InGame ? inGame!.Large : vigem.Large, small = InGame ? inGame!.Small : vigem.Small;
+                inputs = newInputs with { RumbleLarge = large, RumbleSmall = small };
+
+                // ---- the mod ----
+                if (s.GtaInGamePad && now >= modCheckAt)
+                {
+                    modCheckAt = now + CheckMod;
+                    inGame ??= new InGamePad();
+                    ModStatus = InstallMod(s, inGame);
+                }
+                else if (!s.GtaInGamePad)
+                {
+                    inGame?.Want(false);
+                    ModStatus = null;
+                }
 
                 // ---- the pad ----
                 if (s.GtaWheelEnabled && state.VodkaRunning)
                 {
-                    if (pad.Connect())
+                    waitingSince ??= now;
+                    bool tryMod = s.GtaInGamePad && inGame != null && (!inGame.ModRunning || inGame.ModPid != gaveUpOn);
+                    if (tryMod && inGame!.ModRunning) inGame.Want(true);
+                    else inGame?.Want(false);
+                    if (tryMod && inGame!.IsConnected)
                     {
-                        try { pad.Send(padOut); }
-                        catch (Exception ex) { pad.Disconnect(); (PadStatus, PadError) = ($"The virtual pad stopped ({ex.Message}).", true); }
+                        vigem.Disconnect();
+                        inGame.Send(padOut);
+                        InGame = true;
                         Pad = padOut;
-                        (PadStatus, PadError) = (Describe(sample, axesLive), false);
+                        string latency = double.IsNaN(inGame.LatencyMs) ? "" : $", {inGame.LatencyMs:0.0} ms to the game";
+                        (PadStatus, PadError) = ("In-game pad (VODKA mod): " + Describe(sample, axesLive) + latency, false);
                     }
-                    else (PadStatus, PadError) = (pad.Error ?? "No virtual pad.", true);
+                    else if (tryMod && !vigem.IsConnected && now - waitingSince < (!inGame!.ModRunning ? ModGrace
+                             : inGame.State == InGamePad.ModState.Refused ? TimeSpan.Zero : PlugGrace))
+                    {
+                        InGame = false;
+                        Pad = PadOutput.Neutral;
+                        (PadStatus, PadError) = ("Plugging in the in-game pad…", false);
+                    }
+                    else
+                    {
+                        if (tryMod && inGame!.ModRunning) gaveUpOn = inGame.ModPid;
+                        inGame?.Want(false);
+                        InGame = false;
+                        if (vigem.Connect())
+                        {
+                            try { vigem.Send(padOut); }
+                            catch (Exception ex) { vigem.Disconnect(); (PadStatus, PadError) = ($"The virtual pad stopped ({ex.Message}).", true); }
+                            Pad = padOut;
+                            (PadStatus, PadError) = ("Virtual Xbox pad (ViGEmBus): " + Describe(sample, axesLive), false);
+                        }
+                        else (PadStatus, PadError) = (vigem.Error ?? "No virtual pad.", true);
+                    }
                 }
                 else
                 {
-                    pad.Disconnect();
+                    vigem.Disconnect();
+                    inGame?.Want(false);
+                    InGame = false;
+                    waitingSince = null;
+                    if (!state.VodkaRunning) gaveUpOn = 0;
                     Pad = PadOutput.Neutral;
                     (PadStatus, PadError) = (!s.GtaWheelEnabled ? "Off" : "Waiting for VODKA", false);
                 }
-                Rumble = (pad.Large, pad.Small);
+                Rumble = (large, small);
 
                 // ---- force feedback ----
                 bool testing = now.Ticks < Interlocked.Read(ref testUntil);
@@ -148,20 +213,22 @@ public sealed class GtaWheel : IDisposable
                     var forces = testing
                         ? new GtaForces(testDirection * TestForce * (s.GtaFfbInvert ? -1 : 1), 0, GtaForceModel.BaseDamper, 0, GtaForceModel.LowPeriodUs)
                         : GtaForceModel.Compute(new GtaForceInput(sample.Driving, sample.Motion, steerDegrees, s.GtaSteeringLock,
-                            pad.Large, pad.Small, s.GtaFfbSpring / 100.0, s.GtaFfbCornering / 100.0, s.GtaFfbInvert));
+                            large, small, s.GtaFfbSpring / 100.0, s.GtaFfbCornering / 100.0, s.GtaFfbInvert));
                     // The constant force moves at most MaxStep a tick (full range in ~70 ms): no knocks from a sudden jump.
                     constant += Math.Clamp(forces.Constant - constant, -MaxStep, MaxStep);
+                    if (!testing) constant = runaway.Filter(constant, steerDegrees, clock.Elapsed.TotalSeconds);
                     forces = forces with { Constant = constant };
                     Forces = forces;
                     Guid? wheel = Guid.TryParse(s.FfbWheel, out var g) ? g : null;
                     // Centring and cornering share the constant force and have their strengths in it already.
                     var gains = testing ? new FfbGains(1, 1, 0, 0, 0)
                         : new FfbGains(s.GtaFfbStrength / 100.0, 1, s.GtaFfbVibration / 100.0, s.GtaFfbSpring / 100.0, s.GtaFfbDamper / 100.0);
-                    log.Write(now, sample, steerDegrees, padOut, forces, pad.Large, pad.Small);
+                    log.Write(now, sample, steerDegrees, padOut, forces, large, small);
                     Effects = player.Update(AsEffects(forces), wheel, gains);
                     (FfbStatus, FfbError) = player.Error != null ? (player.Error, true)
                         : !player.IsOpen ? ("Opening the wheel…", false)
                         : testing ? ($"{player.WheelName}: pushing {(testDirection < 0 ? "left" : "right")}", false)
+                        : runaway.Tripped ? ($"{player.WheelName}: the wheel ran away from the force, so it's off until the wheel is back near the middle. If it keeps happening, change Invert.", true)
                         : !state.Gta.Attached ? ($"{player.WheelName}: waiting for the game", false)
                         : !sample.Driving ? ($"{player.WheelName}: centring only (not driving)", false)
                         : ($"{player.WheelName}: playing", false);
@@ -172,6 +239,7 @@ public sealed class GtaWheel : IDisposable
                     Effects = [];
                     Forces = GtaForces.Idle;
                     constant = 0;
+                    runaway.Reset();
                     (FfbStatus, FfbError) = (!s.GtaFfbEnabled ? "Off" : "Waiting for VODKA", false);
                 }
 
@@ -181,10 +249,34 @@ public sealed class GtaWheel : IDisposable
         finally
         {
             if (fineTimer) timeEndPeriod(1);
-            pad.Dispose();
+            vigem.Dispose();
+            inGame?.Dispose();
             player.Dispose();
             wheels?.Dispose();
         }
+    }
+
+    /// <summary>Puts the mod in VODKA's mods folder (vodka.exe's, as running or last seen), and says where it stands.</summary>
+    private static string InstallMod(AppSettings s, InGamePad inGame)
+    {
+        string? running = GtaPadMod.RunningFolder();
+        string? folder = running ?? (GtaPadMod.IsVodkaFolder(s.GtaVodkaFolder) ? s.GtaVodkaFolder : null);
+        if (folder == null) return "The in-game pad goes in VODKA's mods folder once VODKA has run with this app open.";
+        if (running != null && !string.Equals(running, s.GtaVodkaFolder, StringComparison.OrdinalIgnoreCase))
+        {
+            s.GtaVodkaFolder = running;
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(s.Save);
+        }
+        var result = GtaPadMod.Install(folder, out var error);
+        string where = GtaPadMod.DllPath(folder);
+        return result switch
+        {
+            GtaPadMod.Result.Failed => $"Couldn't put the in-game pad in {where} ({error}).",
+            _ when inGame.ModRunning => $"In-game pad mod running ({where}).",
+            GtaPadMod.Result.InUse => $"A different copy of {GtaPadMod.DllName} is in use; restart GTA to update it.",
+            _ when running != null => $"Installed {where}. Restart GTA (VODKA) to use it; ViGEmBus until then.",
+            _ => $"Installed {where}; VODKA loads it when it next starts.",
+        };
     }
 
     /// <summary>A bound device isn't in the list (plugged in after the list was made, or never listed yet).</summary>
@@ -201,7 +293,7 @@ public sealed class GtaWheel : IDisposable
 
     private string Describe(GtaSample sample, bool axesLive)
     {
-        if (!state.Gta.Attached) return "Virtual Xbox pad plugged in; waiting for the game";
+        if (!state.Gta.Attached) return "plugged in; waiting for the game";
         var look = sample.Look;
         string where = !look.InPlay || sample.Frozen ? "paused or in a menu"
             : look.Seat switch
@@ -211,7 +303,7 @@ public sealed class GtaWheel : IDisposable
                 GtaSeat.Passenger => "a passenger",
                 _ => "on foot",
             };
-        return $"Virtual Xbox pad: {where}" + (axesLive ? "" : " (wheel and pedals rest)");
+        return where + (axesLive ? "" : " (wheel and pedals rest)");
     }
 
     /// <summary>The forces as the effects <see cref="FfbPlayer"/> plays: a constant force, a spring, a damper and a sine
@@ -224,7 +316,9 @@ public sealed class GtaWheel : IDisposable
         return new Nfsu2Ffb(
             true,
             [
-                Effect(0, Nfsu2EffectKind.Constant, f.Constant),
+                // DirectInput gives a force's direction as where it comes from: a positive constant force pushes the
+                // wheel left, so the model's right is negative here.
+                Effect(0, Nfsu2EffectKind.Constant, -f.Constant),
                 Effect(1, Nfsu2EffectKind.Spring),
                 Effect(2, Nfsu2EffectKind.Damper),
                 // Always playing, at zero when the game isn't rumbling: starting and stopping it knocks on some wheels.
@@ -232,7 +326,7 @@ public sealed class GtaWheel : IDisposable
             ],
             new Nfsu2Condition(0, f.Spring, 10000),
             f.Damper,
-            f.Constant);
+            -f.Constant);
     }
 
     public void Dispose()

@@ -56,13 +56,36 @@ for 0.5 s. The rumble tells a crash from a stutter, which looks the same in the 
 ## Wheel to pad
 
 `GtaWheel` (the app, one thread, ~250 Hz with a 1 ms timer) reads the wheel and pedals through DirectInput, maps them
-with `GtaControls`/`GtaSteering` and sends them on a ViGEm Xbox 360 pad, which VODKA (SDL) takes like any pad and merges
-with the others (each stick the one pushed furthest, so a real pad still works). GTA's layout in a car: left stick
-steers, RT gas, LT brake/reverse, A handbrake, Y in/out, LS horn, RS look behind.
+with `GtaControls`/`GtaSteering` and sends them on a pad, which VODKA (SDL) merges with the others (each stick the one
+pushed furthest, so a real pad still works). GTA's layout in a car: left stick steers, RT gas, LT brake/reverse, A
+handbrake, Y in/out, LS horn, RS look behind.
 
-Steering: full lock is the stick all the way, reached at the "Full lock at" degrees of wheel (lock to lock). The game
-ignores a stick near the middle, so past ±1.5° of wheel the stick starts at the deadzone fix (15%) and goes linearly to
-1 from there.
+The pad is one of two:
+
+- **In-game pad** (the default): `SimEffectsPad/src/pad.c`, a DLL the app puts in the `mods` folder beside vodka.exe,
+  which VODKA loads into itself as it starts. Once VODKA's SDL has started its gamepads, the mod plugs a virtual gamepad
+  ("SimEffects Wheel") into that SDL while the app asks for it. The app writes the pad's state into shared memory
+  (`Local\SimEffectsTelemetry.GtaPad`, `Input/InGamePad.cs`); SDL calls the mod's update each time VODKA updates its
+  pads (every 1 ms) and the mod hands over the latest. No driver, no trip through Windows' device stack. The game's
+  rumble on the pad comes back the same way, and the mod records when SDL took each state, so the app shows the delay
+  from the wheel read to the game's SDL. The app stops asking (or closes) and the pad goes within half a second.
+  `SimEffectsPad/tests/build_test.cmd <VODKA folder>` checks the mod against VODKA's own SDL3.dll.
+- **ViGEmBus**: a virtual Xbox 360 pad, as before: used until the mod is running (the first time, GTA needs a restart
+  after the mod is installed), when VODKA has no SDL, or with "In-game pad" off.
+
+Steering: full lock is the stick all the way, reached at the "Full lock at" degrees of wheel (lock to lock), shaped by
+Response (a power curve). The middle:
+
+- **Centre zone**: wheel within this of the middle (1.5° by default) reads as centred, for a wheel resting a little off.
+- **Deadzone fix and Centre ease**: the game ignores a stick near the middle, so past the centre zone the stick starts
+  at the deadzone fix (15%). Rather than stepping there, it eases up over Centre ease degrees (a smoothstep), so a fix set
+  a little high isn't a jolt; past that it's the plain curve.
+- **Counter-steer assist** (`GtaReversal`): the wheel crossing to the other side within 0.25 s of steering the first way
+  skips the centre zone and the ease, reaching the deadzone within 0.25°, until the wheel has sat in the middle for
+  0.15 s. A quick counter-steer answers at once.
+
+Profiles (Street, Sport, Cruise, Drift) set full lock, response and the middle together; changing any makes it Custom.
+Pedals: a deadzone, where each gives full (for a brake not pressed all the way), and a curve.
 
 ## Force feedback
 
@@ -76,7 +99,12 @@ ignores a stick near the middle, so past ±1.5° of wheel the stick starts at th
 | Sine (Vibration) | the game's rumble on the virtual pad: the big motor at 25 Hz, the small one at ~60 Hz |
 
 Out of the driver's seat (or paused) only the 25% spring and the damper stay. VODKA sends rumble to the first pad, so
-the virtual pad should be the only one, or plugged in first, for the game's rumble to reach the wheel. GTA's own
+our pad should be the only one, or plugged in first, for the game's rumble to reach the wheel.
+
+DirectInput gives a force's direction as where it comes from, so a positive constant force pushes the wheel left; the
+model's forces (positive right) are flipped as they're played. A safety catch (`GtaRunaway`) stops the constant force if
+it pushes the wheel away from the middle while the wheel runs that way fast, well off centre (hands off, the force the
+wrong way round for that wheel): the force stays off until the wheel is back near the middle. GTA's own
 Vibration setting at 0 mutes it.
 
 ## Not done yet

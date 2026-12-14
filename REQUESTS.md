@@ -611,3 +611,11 @@ better and better - we're not getting anything for "Impacts" channel so it I hit
 is it possible to have a keybind that would lock the camera in a specific position? So I get in car, set it where I want it, hit this key and BLAM, it's locked to that view andwon't cahnge until I press the button again or get out? If yes make that button ctrl+shift+i
 
 let's update SET to 0.7 (I think that's next, what'ever the next minor version is) and release.
+
+you dropped a Chrome extension in my Downloads folder during testing, that isn't necessare for this, right???
+
+have a look at this project and see if there is anything we can learn from it - don't code, just let me know your thoughts (but summarize them) [BinnarrZ27/SlimeSteers](https://github.com/BinnarrZ27/SlimeSteers)
+
+it's unclear #2 - would that only affect the way we integrate with this game or ALL games given we support a bunch? If only this game great, go for it - for evertyhing, especially #3 and 6. Don't reuse the code, just the ideas so its clean room/etc. - order is fine, let me know when I can test and drop an exe in Downloads
+
+when you're not driving - if you;r'e out of the car, etc. - we need to release control of the wheel or otherwise stop it from spinning - I'm in a cut scene after driving (meaing the cutscene started while I was driving) and my wheel is just very slowly turning left - if I let that keep going it'll spin 360 and I won't notice and the wheel is completely wrong - so when we're not moving the wheel shouldn't move either - update download with new test when ready
