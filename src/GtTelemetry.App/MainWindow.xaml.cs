@@ -248,7 +248,7 @@ public partial class MainWindow : Window
                 state.Settings.Save();
             }
             displayState = Gt4SpecIIDisplay.Read(pcsx2Data);
-            // A mode that's no longer offered (48:9, 64:9) shows as no selection; it keeps working until another is applied.
+            // A mode that's no longer offered (64:9) shows as no selection; it keeps working until another is applied.
             DisplayBox.SelectedItem = displayState.Closest is { } c && Gt4SpecIIDisplay.Choices.Contains(c) ? c : null;
             DisplayBox.ToolTip = displayState.Description;
         }

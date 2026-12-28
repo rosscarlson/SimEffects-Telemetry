@@ -102,7 +102,7 @@ public static class AdapterCatalog
             new(Feature.MemoryAccess, Support.Available, "Read straight from RPCS3's memory; nothing to turn on in RPCS3"),
             new(Feature.Telemetry, Support.Available, "Forza Data Out (Horizon or Dash format) over UDP, e.g. to SimHub"),
             new(Feature.CameraControl, Support.Planned, ""),
-            new(Feature.DisplayPatches, Support.Available, "16:9, 21:9 and 32:9 through RPCS3's Aspect Ratio patch (2.11), with RPCS3 stretching to fill the screen"),
+            new(Feature.DisplayPatches, Support.Available, "16:9, 21:9, 32:9 and 48:9 through RPCS3's Aspect Ratio patch (2.11), with RPCS3 stretching to fill the screen"),
         ],
     };
 
@@ -119,7 +119,7 @@ public static class AdapterCatalog
             new(Feature.MemoryAccess, Support.Available, "Read straight from RPCS3's memory; nothing to turn on in RPCS3"),
             new(Feature.Telemetry, Support.Available, "Forza Data Out (Horizon or Dash format) over UDP, e.g. to SimHub"),
             new(Feature.CameraControl, Support.Planned, "Next"),
-            new(Feature.DisplayPatches, Support.Available, "16:9, 21:9 and 32:9, set while the game runs, with RPCS3 stretching to fill the screen"),
+            new(Feature.DisplayPatches, Support.Available, "16:9, 21:9, 32:9 and 48:9, set while the game runs, with RPCS3 stretching to fill the screen"),
         ],
     };
 

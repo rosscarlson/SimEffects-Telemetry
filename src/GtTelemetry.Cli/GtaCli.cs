@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using GtTelemetry.Core.Gta;
 
 namespace GtTelemetry.Cli;
@@ -22,7 +22,7 @@ internal static class GtaCli
     private static int Help()
     {
         Console.WriteLine("""
-            gtt gta — GTA VI (build 1.0.2.1) in VODKA
+            gtt gta â€” GTA VI (build 1.0.2.1) in VODKA
 
               gta info     vodka.exe, where the game is in it, and where the player is
               gta watch    Where the player sits and the vehicle's motion, 10 times a second (Ctrl+C stops):
@@ -52,7 +52,7 @@ internal static class GtaCli
         using var live = Attach();
         if (live == null) return 2;
         var s = live.Sample(default);
-        Console.WriteLine($"vodka.exe PID {live.Pid}, game image at 0x{live.ImageBase:X}");
+        Console.WriteLine($"VODKA PID {live.Pid}, game image at 0x{live.ImageBase:X}");
         Console.WriteLine($"In play: {s.Look.InPlay}, seat: {s.Look.Seat}, vehicle: 0x{s.Look.Vehicle:X} (type {s.Look.VehicleType})");
         Console.WriteLine(live.PoseDetail);
         if (s.Look.Pose is { } p)
@@ -64,7 +64,7 @@ internal static class GtaCli
     {
         using var live = Attach();
         if (live == null) return 2;
-        Console.WriteLine("seat         km/h   v right/up/fwd (m/s)     a right/up/fwd (m/s²)   yaw °/s  pose");
+        Console.WriteLine("seat         km/h   v right/up/fwd (m/s)     a right/up/fwd (m/sÂ²)   yaw Â°/s  pose");
         var shown = Stopwatch.StartNew();
         while (true)
         {

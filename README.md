@@ -10,9 +10,9 @@ whichever emulator or page is running it. See [REQUESTS.md](REQUESTS.md) for the
 
 | Game | Telemetry | Camera | Display |
 |---|---|---|---|
-| GT4 Spec II (PCSX2) | yes | FOV and seat | 16:9 to 32:9 (the game's Profile card) |
-| GT5 (RPCS3) | yes | not yet | 16:9, 21:9 and 32:9 (the game's Profile card) |
-| GT6 (RPCS3) | yes | not yet | 16:9, 21:9 and 32:9 (the game's Profile card) |
+| GT4 Spec II (PCSX2) | yes | FOV and seat | 16:9 to 48:9 (the game's Profile card) |
+| GT5 (RPCS3) | yes | not yet | 16:9, 21:9, 32:9 and 48:9 (the game's Profile card) |
+| GT6 (RPCS3) | yes | not yet | 16:9, 21:9, 32:9 and 48:9 (the game's Profile card) |
 | FH2, FH3 (Azimuth) | yes | FOV and seat | any render size (Render Aspect Ratio) |
 | NFSU2 (nfsu2.xyz in Chrome) | yes, plus the game's wheel force feedback | no | no |
 | GTA VI 1.0.2.1 (VODKA) | speed and motion, plus wheel and pedals with force feedback | no | no (VODKA has its own) |
@@ -29,7 +29,8 @@ them). The width itself is set in the game's memory each time GT6 starts, so the
 GT5's display modes use RPCS3's community Aspect Ratio patch for GT5 2.11 (download it in RPCS3 with Manage > Game
 Patches > Download Latest Patches). Apply turns the patch on with the chosen width in config\patch_config.yml and writes a
 GT5-only RPCS3 config the same way as for GT6. Both are read when GT5 starts, so the app doesn't need to be open. The HUD
-stays 16:9 in the middle.
+stays 16:9 in the middle. The patch stops at 32:9, so 48:9 is the app's own copy of it at that width
+(patches\SimEffects_patch.yml), turned on in place of the community one.
 
 Shared by every game: the telemetry output settings and live readout, the start/stop hotkey (a key or a controller
 button, from anywhere), and one set of camera keys and buttons.
@@ -39,7 +40,7 @@ For GT4 Spec II:
 | Feature | What it does |
 |---|---|
 | Telemetry | Forza Data Out over UDP (Horizon or Dash format) for SimHub: engine, pedals, gear, body motion, suspension, slip and kerbs. Pausing sends "not driving", then nothing until driving again |
-| Display modes | 16:9, 21:9 and 32:9 with the HUD rescaled, through PCSX2's per-game settings and cheat file (backed up first). 48:9 and 64:9 aren't offered any more, but keep working if already set |
+| Display modes | 16:9, 21:9, 32:9 and 48:9 with the HUD rescaled, through PCSX2's per-game settings and cheat file (backed up first). 64:9 isn't offered any more, but keeps working if already set |
 | Camera | Live FOV and seat position for the cockpit and hood views. Keys or controller buttons (wheel, button box, gamepad) work while PCSX2 has focus. Default keys are Ctrl+Alt+arrows, PgUp/PgDn, = and −, and Home to reset; hold Shift for bigger steps. A read-out shows over the game while adjusting, and settings are saved per car and view |
 
 For Forza Horizon 2 and 3 on Azimuth (merged in from Azimuth Telemetry, which it replaces):

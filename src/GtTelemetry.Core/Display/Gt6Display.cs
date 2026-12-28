@@ -25,6 +25,7 @@ public static class Gt6Display
         new("16:9", "16:9 (standard)", "The game as it ships.", 16f / 9),
         new("21:9", "21:9 ultrawide", "Wider 3D view, HUD in the middle. For 3440×1440 and 2560×1080.", 43f / 18),
         new("32:9", "32:9 super ultrawide", "Wider 3D view, HUD in the middle. For 5120×1440.", 32f / 9),
+        new("48:9", "48:9 triple screens", "Three 16:9 screens as one wide view, HUD in the middle. For 7680×1440.", 16f / 3),
     ];
 
     public static Ps3DisplayMode? ForId(string? id) => Modes.FirstOrDefault(m => m.Id == id);

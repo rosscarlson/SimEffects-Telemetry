@@ -325,6 +325,9 @@ internal static class SelfTest
             var back = Core.Display.Gt4SpecIIDisplay.Read(dir);
             var pnachText = File.ReadAllText(pnach);
             var iniText16 = File.ReadAllText(ini);
+            Core.Display.Gt4SpecIIDisplay.Apply(dir, modes.First(m => m.Id == "48:9"));
+            var read48 = Core.Display.Gt4SpecIIDisplay.Read(dir);
+            var iniText48 = File.ReadAllText(ini);
 
             // Files written while the app was called GT Telemetry: still read as 32:9, and renamed on the next Apply.
             File.WriteAllText(ini, "[EmuCore]\r\nEnableCheats = true\r\n\r\n[Cheats]\r\nEnable = GT Telemetry 32:9 Ultrawide (HUD scaled)\r\n\r\n[EmuCore/GS]\r\nAspectRatio = Stretch\r\n");
@@ -351,6 +354,9 @@ internal static class SelfTest
                     "40000000 3C01C4A0 3C01443B 3C013EC0 03CF 3C013ECD 34210000 3C013EC0 3C014420 3C01C420 3C01C320 3C014320 3C01C420 3C014420")),
                 ("formula 48:9", Same(Core.Display.Gt4SpecIIDisplay.Ultrawide("x", 48, "")[3..11],
                     "40400000 3C01C507 3C014495 3C013E80 05B7 3C013E89 34210000 3C013E80")),
+                ("48:9", read48.Mode?.Id == "48:9" && iniText48.Contains("Enable = " + Core.Display.Gt4SpecIIDisplay.ManagedCheat48)
+                         && pnachText.Contains("[" + Core.Display.Gt4SpecIIDisplay.ManagedCheat48 + "]") && pnachText.Contains("word,40400000")
+                         && Core.Display.Gt4SpecIIDisplay.Choices.Any(m => m.Id == "48:9")),
                 ("64:9 block", pnachText.Contains(Core.Display.Gt4SpecIIDisplay.ManagedCheat64) && pnachText.Contains("word,40800000")),
                 ("old names", renamed),
             };
@@ -486,6 +492,17 @@ internal static class SelfTest
             var off = File.ReadAllText(patchConfig);
             var read169 = Core.Display.Gt5Display.ReadMode(dir, "BCUS98114").Id;
 
+            // 48:9 is beyond the patch's allowed values: the app's own patch goes on and the community one off.
+            var r48 = Core.Display.Gt5Display.Apply(dir, "BCUS98114", modes.First(m => m.Id == "48:9"));
+            var text48 = File.ReadAllText(patchConfig);
+            var own = File.ReadAllText(Core.Display.Gt5Display.OwnPatchPath(dir));
+            var read48 = Core.Display.Gt5Display.ReadMode(dir, "BCUS98114").Id;
+            var same48 = Core.Display.Gt5Display.Apply(dir, "BCUS98114", modes.First(m => m.Id == "48:9"));
+            Core.Display.Gt5Display.Apply(dir, "BCUS98114", modes[2]);
+            var text32 = File.ReadAllText(patchConfig);
+            var read32 = Core.Display.Gt5Display.ReadMode(dir, "BCUS98114").Id;
+            string ownOn = "  " + Core.Display.Gt5Display.OwnPatch + ":\n    Gran Turismo 5:\n      BCUS98114:\n        02.11:\n          Enabled: ";
+
             const string ar = "  Aspect Ratio:\n    Gran Turismo 5:\n      BCUS98114:\n        02.11:\n          Enabled: true\n"
                             + "          Configurable Values:\n            Aspect Ratio: ";
             var checks = new (string What, bool Ok)[]
@@ -497,6 +514,10 @@ internal static class SelfTest
                 ("21:9 same", same.Changed.Count == 0),
                 ("16:9 off", off == other + ar.Replace("Enabled: true\n          Configurable", "Enabled: false\n          Configurable") + "2.388888888888889\n"
                              && read169 == "16:9"),
+                ("48:9 own patch", read48 == "48:9" && text48.Contains(ownOn + "true") && text48.Contains("02.11:\n          Enabled: false\n          Configurable")
+                                   && own.StartsWith("Version: 1.2\n") && own.Contains("[ bef32, 0x014941d0, 5.333333333333333 ]")
+                                   && own.Contains("[ bef32, 0x0148eee0, 5.333333333333333 ]") && r48.Changed.Contains(Core.Display.Gt5Display.OwnPatchPath(dir)) && same48.Changed.Count == 0),
+                ("48:9 to 32:9", read32 == "32:9" && text32.Contains(ownOn + "false") && text32.Contains("Aspect Ratio: 3.555555555555556")),
             };
             Console.WriteLine("gt5 display " + string.Join("  ", checks.Select(e => (e.Ok ? "ok " : "FAIL ") + e.What)));
             return checks.Count(e => !e.Ok);

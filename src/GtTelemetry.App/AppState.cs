@@ -231,7 +231,7 @@ public sealed class AppState : Observable
             }
             if (UsesVodka)
             {
-                VodkaRunning = await Task.Run(() => System.Diagnostics.Process.GetProcessesByName(GtaGame.ProcessName).Length > 0);
+                VodkaRunning = await Task.Run(() => GtaGame.IsRunning());
                 return;
             }
             if (UsesRpcs3)
@@ -276,7 +276,7 @@ public sealed class AppState : Observable
         if (Connecting) return;
         var az = await Task.Run(AzimuthStatus.Check);
         Azimuth = az;
-        VodkaRunning = await Task.Run(() => System.Diagnostics.Process.GetProcessesByName(GtaGame.ProcessName).Length > 0);
+        VodkaRunning = await Task.Run(() => GtaGame.IsRunning());
         if (SwitchEmulator(az) || !AdapterUsable) return;
         if (!Bridge.IsListening && (Settings.AutoConnect || !UsesBrowser)) StartBridge();
         if (UsesAzimuth || UsesBrowser || UsesVodka)
@@ -406,8 +406,8 @@ public sealed class AppState : Observable
         {
             var gta = Gta;
             ConnectionSummary = gta.Attached ? "Connected" : VodkaRunning ? "VODKA running" : "Not connected";
-            ConnectionDetail = !VodkaRunning ? "vodka.exe: not running"
-                : "vodka.exe: found" + (gta.Pid is int pid ? $" (PID {pid})" : "")
+            ConnectionDetail = !VodkaRunning ? "VODKA: not running"
+                : "VODKA: found" + (gta.Pid is int pid ? $" (PID {pid})" : "")
                   + (gta.Attached ? $"\nGTA VI at 0x{gta.ImageBase:X} · {gta.PoseDetail}" : "");
             ConnectionError = gta.Attached ? null : VodkaRunning ? gta.Why : "Start GTA VI with VODKA.";
             Raise(nameof(IsConnected));

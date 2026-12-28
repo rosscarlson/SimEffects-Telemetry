@@ -24,7 +24,20 @@ public readonly record struct GtaLook(bool InPlay, GtaSeat Seat, uint VehicleTyp
 /// </summary>
 public sealed class GtaGame : IDisposable
 {
-    public const string ProcessName = "vodka";
+    /// <summary>VODKA's process, by name: vodka-continued.exe (the fork carried on after VODKA ended) or vodka.exe.</summary>
+    public static readonly string[] ProcessNames = ["vodka-continued", "vodka"];
+
+    /// <summary>Running VODKA processes, the newest name first.</summary>
+    public static Process[] FindProcesses() => ProcessNames.SelectMany(Process.GetProcessesByName).ToArray();
+
+    /// <summary>VODKA is running.</summary>
+    public static bool IsRunning()
+    {
+        var found = FindProcesses();
+        foreach (var p in found) p.Dispose();
+        return found.Length > 0;
+    }
+
     /// <summary>VODKA maps the title from its cache as larp-image-&lt;first 16 hex digits of its BLAKE3&gt;.dll.</summary>
     public const string ModulePrefix = "larp-image-";
 
@@ -85,10 +98,10 @@ public sealed class GtaGame : IDisposable
     public static GtaGame? Attach(out string? why)
     {
         why = null;
-        var found = Process.GetProcessesByName(ProcessName);
+        var found = FindProcesses();
         if (found.Length == 0)
         {
-            why = "vodka.exe isn't running.";
+            why = "VODKA isn't running.";
             return null;
         }
         foreach (var p in found)
@@ -96,17 +109,20 @@ public sealed class GtaGame : IDisposable
             ProcessModule? module = null;
             try
             {
+                // VODKA Continued maps several images (the game and its helpers); the supported build's is the one.
                 foreach (ProcessModule m in p.Modules)
-                    if (m.ModuleName.StartsWith(ModulePrefix, StringComparison.OrdinalIgnoreCase)) { module = m; break; }
+                    if (m.ModuleName.StartsWith(ModulePrefix, StringComparison.OrdinalIgnoreCase)
+                        && (module == null || m.ModuleName.Contains(Build, StringComparison.OrdinalIgnoreCase)))
+                        module = m;
             }
             catch (Exception ex)
             {
-                why = $"Couldn't look inside vodka.exe ({ex.Message}). If VODKA runs as administrator, run this app as administrator too.";
+                why = $"Couldn't look inside VODKA ({ex.Message}). If VODKA runs as administrator, run this app as administrator too.";
                 continue;
             }
             if (module == null)
             {
-                why ??= "vodka.exe is running but the game isn't loaded yet.";
+                why ??= "VODKA is running but the game isn't loaded yet.";
                 continue;
             }
             if (!module.ModuleName.Contains(Build, StringComparison.OrdinalIgnoreCase))
@@ -117,7 +133,7 @@ public sealed class GtaGame : IDisposable
             var gp = GameProcess.Attach(p);
             if (gp == null)
             {
-                why = "Couldn't open vodka.exe to read it.";
+                why = "Couldn't open VODKA to read it.";
                 continue;
             }
             return new GtaGame(gp, (ulong)module.BaseAddress, module.ModuleMemorySize);

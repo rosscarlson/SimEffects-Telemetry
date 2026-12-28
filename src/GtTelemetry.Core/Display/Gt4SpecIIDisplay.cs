@@ -22,16 +22,19 @@ public static class Gt4SpecIIDisplay
     public const string Crc = "646B2E29";
 
     // The community "32:9 Ultrawide Hack" only widens the 3D view, so the HUD and menus stretch, and its "64:9" group
-    // pairs aspect 4.0 with the 32:9 HUD values. So the 32:9 and 64:9 groups are generated here from the formulas behind
+    // pairs aspect 4.0 with the 32:9 HUD values. So the 32:9, 48:9 and 64:9 groups are generated here from the formulas behind
     // Silentwarior112's 21:9, 32:9 and 48:9 values (see Ultrawide), which reproduce his 32:9 and 48:9 HUD values exactly.
     public const string ManagedCheat = "SimEffects 32:9 Ultrawide (HUD scaled)";
+    public const string ManagedCheat48 = "SimEffects 48:9 Triple Screens (HUD scaled)";
     public const string ManagedCheat64 = "SimEffects 64:9 Triple Screens (HUD scaled)";
     private const string BlockStart = "// ---- SimEffects Telemetry: managed display patches. SimEffects Telemetry rewrites this block; edit outside it. ----";
     private const string BlockEnd = "// ---- end of SimEffects Telemetry block ----";
 
-    // Names from when the app was called GT Telemetry, still recognised and replaced on the next Apply.
+    // Names from when the app was called GT Telemetry, and the community 48:9 group the app used before it made its own,
+    // still recognised and replaced on the next Apply.
     private static readonly Dictionary<string, string> LegacyCheats = new()
     {
+        ["48:9 Ultrawide Hack"] = ManagedCheat48,
         ["GT Telemetry 32:9 Ultrawide (HUD scaled)"] = ManagedCheat,
         ["GT Telemetry 64:9 Triple Screens (HUD scaled)"] = ManagedCheat64,
     };
@@ -42,6 +45,8 @@ public static class Gt4SpecIIDisplay
         BlockStart,
         .. Ultrawide(ManagedCheat, 32, "True 32:9 in races (5120×1440), HUD and menus rescaled."),
         "",
+        .. Ultrawide(ManagedCheat48, 48, "True 48:9 in races (7680×1440), HUD and menus rescaled."),
+        "",
         .. Ultrawide(ManagedCheat64, 64, "True 64:9 in races (10240×1440), HUD and menus rescaled."),
         BlockEnd,
     ];
@@ -50,7 +55,7 @@ public static class Gt4SpecIIDisplay
     private static readonly string[] ShapeCheats =
     [
         "True 16:10 / Steam Deck Patch", "21:9 Ultrawide Hack", "32:9 Ultrawide Hack", "64:9 Ultrawide Hack",
-        "48:9 Ultrawide Hack", "48:9 Triple Screen (No menu scaling)", ManagedCheat, ManagedCheat64,
+        "48:9 Ultrawide Hack", "48:9 Triple Screen (No menu scaling)", ManagedCheat, ManagedCheat48, ManagedCheat64,
         .. LegacyCheats.Keys,
     ];
 
@@ -59,12 +64,12 @@ public static class Gt4SpecIIDisplay
         new("16:9", "16:9", "The game's own widescreen, shown at 16:9.", "16:9", null),
         new("21:9", "21:9 ultrawide", "Wider 3D view, HUD and menus rescaled (community patch).", "Stretch", "21:9 Ultrawide Hack"),
         new("32:9", "32:9 super ultrawide", "Wider 3D view, HUD and menus rescaled. For 5120×1440.", "Stretch", ManagedCheat),
-        new("48:9", "48:9 triple screens", "Three 16:9 screens as one wide view, e.g. 7680×1440 (community patch).", "Stretch", "48:9 Ultrawide Hack"),
+        new("48:9", "48:9 triple screens", "Three 16:9 screens as one wide view, e.g. 7680×1440, HUD and menus rescaled.", "Stretch", ManagedCheat48),
         new("64:9", "64:9 triple screens", "One wide view across triples at 10240×1440, HUD and menus rescaled.", "Stretch", ManagedCheat64),
     ];
 
-    /// <summary>The modes offered in the app. 48:9 and 64:9 are still recognised and kept working if already set.</summary>
-    public static readonly IReadOnlyList<DisplayMode> Choices = [.. Modes.Where(m => m.Id is "16:9" or "21:9" or "32:9")];
+    /// <summary>The modes offered in the app. 64:9 is still recognised and kept working if already set.</summary>
+    public static readonly IReadOnlyList<DisplayMode> Choices = [.. Modes.Where(m => m.Id != "64:9")];
 
     /// <summary>
     /// A pnach group for a width of <paramref name="ninths"/>:9. With a = ninths / 16 (1 at 16:9): 3D aspect a; HUD canvas

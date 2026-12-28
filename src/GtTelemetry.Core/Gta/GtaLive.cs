@@ -43,7 +43,7 @@ public sealed class GtaLive : IDisposable
     public bool Attached { get; private set; }
 
     /// <summary>Why it isn't attached, or null.</summary>
-    public string? Why { get; private set; } = "vodka.exe isn't running.";
+    public string? Why { get; private set; } = "VODKA isn't running.";
 
     public int? Pid => game?.Pid;
 
@@ -68,7 +68,7 @@ public sealed class GtaLive : IDisposable
             try { look = game!.Look(); }
             catch (Exception ex)
             {
-                Detach($"Lost vodka.exe ({ex.Message}).");
+                Detach($"Lost VODKA ({ex.Message}).");
                 return latest = GtaSample.None with { Inputs = inputs, Time = now };
             }
             if (look.Vehicle != lastVehicle)
@@ -99,7 +99,7 @@ public sealed class GtaLive : IDisposable
         if (game != null)
         {
             if (!game.HasExited) return true;
-            Detach("vodka.exe closed.");
+            Detach("VODKA closed.");
         }
         if (DateTime.UtcNow < retryAt) return false;
         retryAt = DateTime.UtcNow + Retry;

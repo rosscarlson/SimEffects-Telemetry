@@ -27,12 +27,12 @@ public static class GtaPadMod
     }
 
     public static bool IsVodkaFolder(string? folder) =>
-        !string.IsNullOrWhiteSpace(folder) && File.Exists(Path.Combine(folder, GtaGame.ProcessName + ".exe"));
+        !string.IsNullOrWhiteSpace(folder) && GtaGame.ProcessNames.Any(n => File.Exists(Path.Combine(folder, n + ".exe")));
 
     /// <summary>The folder of a running vodka.exe, or null.</summary>
     public static string? RunningFolder()
     {
-        foreach (var p in Process.GetProcessesByName(GtaGame.ProcessName))
+        foreach (var p in GtaGame.FindProcesses())
         {
             try { if (Path.GetDirectoryName(p.MainModule?.FileName) is { } dir) return dir; }
             catch { }
